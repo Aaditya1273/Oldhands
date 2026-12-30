@@ -516,3 +516,110 @@ def lesson_delete(lesson_id: uuid.UUID):
     library.delete_lesson(str(lesson_id))
     worker.kick()
     return RedirectResponse("/library", 303)
+
+
+# --- the owner: library, demo samples, sound check
+
+@app.get("/library", dependencies=OWNER)
+def library_page(request: Request):
+    lessons = db.rows("SELECT l.*, m.name AS machine, (SELECT count(*) FROM clips c WHERE c.lesson_id = l.id AND c.status = 'ready') AS clips,"
+                      " (SELECT count(*) FROM clips c WHERE c.lesson_id = l.id AND c.status = 'ready' AND c.pinecone_ok = 0) AS unsearched"
+                      " FROM lessons l JOIN machines m ON m.id = l.machine_id ORDER BY m.id, l.created_at")
+    used = {r["service"]: r["n"] for r in db.rows("SELECT * FROM usage WHERE day = date('now')")}
+    services = [{"name": n.title(), "job": job, "error": db.get_meta(f"error:{n}"), "used": used.get(n, 0), "most": partners.DAILY_LIMIT[n]}
+                for n, job in (("deepgram", "writes down the answer"), ("pinecone", "finds the nearest sound"), ("box", "keeps a copy of every recording"))]
+    gate = {c["role"] for c in db.current_clips()}
+    return page(request, "library.html", lessons=lessons, services=services, here="library",
+                leftovers=db.rows("SELECT * FROM leftovers WHERE service = 'box' ORDER BY id"),
+                can_import="library" in gate and not any(l["gate_state"] for l in lessons))
+
+
+@app.post("/library/import-gate", dependencies=OWNER)
+def import_gate():
+    library.import_gate()
+    return RedirectResponse("/library", 303)
+
+
+@app.post("/sync", dependencies=OWNER)
+def sync():
+    worker.kick()
+    return RedirectResponse("/library", 303)
+
+
+@app.post("/leftovers/{item}/done", dependencies=OWNER)
+def leftover_done(item: int):
+    db.run("DELETE FROM leftovers WHERE id = ? AND service = 'box'", item)
+    return RedirectResponse("/library", 303)
+
+
+@app.get("/demo-setup", dependencies=OWNER)
+def demo_setup(request: Request):
+    slots = []
+    for slot, label in DEMO_SLOTS.items():
+        clip = library.sample(slot)
+        result = library.demo_match(slot) if clip else None
+        slots.append({"slot": slot, "label": label, "clip": clip, "result": result,
+                      "lesson": library.get_lesson(result["lesson_id"]) if result and result["lesson_id"] else None})
+    return page(request, "demo_setup.html", slots=slots, machines=_machines(), here="library")
+
+
+@app.post("/demo-setup/{slot}/remove", dependencies=OWNER)
+def demo_remove(slot: str):
+    clip = library.sample(slot)
+    if clip:
+        library.delete([clip])
+        worker.kick()
+    return RedirectResponse("/demo-setup", 303)
+
+
+@app.get("/gate", dependencies=OWNER)
+def gate_page(request: Request, clip: str = ""):
+    clips = {(c["role"], c["state"], c["slot"]): c for c in db.current_clips()}
+    frozen = library.limit()[1]
+    slots = [{"role": r, "state": s, "slot": i, "id": f"{r}-{s}-{i}", "clip": clips.get((r, s, i))}
+             for r, s, i in SLOTS + (EVAL_SLOTS if frozen else [])]
+    chosen = next((s for s in slots if s["id"] == clip), None) or next((s for s in slots if not s["clip"]), slots[0])
+    last = max(clips.values(), key=lambda c: c["created_at"], default=None)
+    return page(request, "gate.html", slots=slots, now=chosen, last=last, done=sum(bool(s["clip"]) for s in slots), here="library")
+
+
+@app.put("/api/gate/clips/{clip_id}", dependencies=OWNER)
+async def put_clip(clip_id: uuid.UUID, role: str, state: str, slot: int, request: Request,
+                   note: str = "", settings: str = "{}"):
+    """Save the raw recording first, then convert. Retrying with the same id is safe."""
+    if (role, state, slot) not in SLOTS + EVAL_SLOTS:
+        raise HTTPException(400, "Unknown recording slot.")
+    if role.startswith("eval") and not (await bg(library.limit))[1]:
+        raise HTTPException(409, "The match limit must be frozen before these clips are recorded.")
+    note = " ".join(note.split())[:80]
+    if state == "unknown" and not note:
+        raise HTTPException(400, "Say what the unknown sound is.")
+    kept, cid = _settings(settings), str(clip_id)
+    clip = await bg(db.get_clip, cid)
+    if clip is None:
+        body, ext = await _recording(request)
+        raw = f"{cid}.{ext}"
+        await bg(db.save_raw, raw, body)
+        await bg(db.add_clip, cid, role, state, slot, note, raw, kept)
+        clip = await bg(db.get_clip, cid)
+    if clip["status"] == "saved":
+        await bg(_convert, clip)
+        clip = await bg(db.get_clip, cid)
+    if clip["status"] == "unusable":
+        raise HTTPException(422, clip["error"])
+    worker.kick()
+    return {"id": cid, "status": clip["status"], "settings": json.loads(clip["settings"]), "next": "/gate"}
+
+
+def _convert(clip) -> None:
+    try:
+        audio.to_wav(db.DATA / "raw" / clip["raw_file"], db.wav_path(clip["id"]))
+    except audio.AudioError as e:
+        db.set_status(clip["id"], "unusable", str(e))
+    else:
+        db.set_status(clip["id"], "ready")
+
+
+@app.get("/api/gate/clips/{clip_id}/audio", dependencies=OWNER)
+def clip_audio(clip_id: uuid.UUID):
+    return recording_audio(clip_id)
