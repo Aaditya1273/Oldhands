@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}How accurate is Oldhands?{% endblock %}
+{% block width %}wide{% endblock %}
+{% set names = {"normal": "Normal", "brake_rub": "Brake rub", "card_spokes": "Card in spokes", "unknown": "Unknown sound", "no match": "No match"} %}
+{% block main %}
+<h1>How accurate is it?</h1>
+{% if not s %}
+<p class="note">Not measured yet. This page will show results only after the match limit is frozen on one day's recordings and tested on new recordings from a later day.</p>
+{% else %}
+{% set c = s.methods.clap %}
+<p>On {{ c.known[1] + c.unknown_rejected[1] }} new recordings of one bicycle, Oldhands was right about {{ c.known[0] }} of {{ c.known[1] }} sounds it had been taught, called {{ c.fault_as_normal[0] }} of {{ c.fault_as_normal[1] }} problems normal, and correctly refused to name {{ c.unknown_rejected[0] }} of {{ c.unknown_rejected[1] }} sounds it had never heard.</p>
+<p>This is a small test on one machine and one phone. It shows the idea works here, not that it works everywhere.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Results"><table><caption>Same recordings, same rule for choosing the limit</caption>
+<thead><tr><th scope="col">Method</th><th scope="col">Known sounds correct</th><th scope="col">Problems called normal</th><th scope="col">Unknown sounds refused</th><th scope="col">Limit</th></tr></thead>
+<tbody>{% for m in s.methods.values() %}<tr><th scope="row">{{ m.label }}</th><td>{{ m.known | join(" of ") }}</td><td>{{ m.fault_as_normal | join(" of ") }}</td><td>{{ m.unknown_rejected | join(" of ") }}</td><td>{{ m.limit }}</td></tr>{% endfor %}</tbody></table></div>
+{% for m in s.methods.values() %}<div class="scroll" tabindex="0" role="region" aria-label="{{ m.label }} detail"><table><caption>{{ m.label }}: what each recording was, and what it was called</caption>
+<thead><tr><th scope="col">Real sound</th>{% for k in m.confusion.normal %}<th scope="col">{{ names[k] }}</th>{% endfor %}</tr></thead>
+<tbody>{% for t, row in m.confusion.items() %}<tr><th scope="row">{{ names[t] }}</th>{% for k, n in row.items() %}<td {% if n and (k == t or (t == "unknown" and k == "no match")) %}class="hit"{% endif %}>{{ n }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% endfor %}
+<h2>Mistakes</h2>
+{% set wrong = c.clips | rejectattr("ok") | list %}
+{% if wrong %}<ul>{% for w in wrong %}<li>{{ w.clip }} was called {{ names[w.said] | lower }} (similarity {{ w.score }}).</li>{% endfor %}</ul>{% else %}<p>None in this test.</p>{% endif %}
+<h2>How it was measured</h2>
+<ul><li>Library: {{ s.library }} recordings. Limit frozen {{ s.frozen_at | day }}, before any test recording was made.</li>
+<li>Test recordings made on {% for d in s.recorded %}{{ d | day }}{{ ", " if not loop.last }}{% endfor %}. They were never used for tuning.</li>
+<li>Median time to analyse one recording: {{ s.median_ms }} ms.</li>
+<li>Clips recorded again and replaced: {{ s.replaced }}.</li></ul>
+{% endif %}
+{% endblock %}
+{% block footer %}<footer><p><a href="/">Try the demo</a></p></footer>{% endblock %}
