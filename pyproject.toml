@@ -1,0 +1,31 @@
+[project]
+name = "oldhands"
+version = "0.1.0"
+description = "Plays what your teacher said the last time a machine made that sound."
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "uvicorn",
+  "jinja2",
+  "numpy",
+  "onnxruntime",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "httpx",
+    "pytest-playwright>=0.10.0",
+    "pytest-xdist>=3.9.0",
+    "axe-playwright-python>=0.1.10",
+]
+sprite = [
+    "imageio-ffmpeg>=0.8.2",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
