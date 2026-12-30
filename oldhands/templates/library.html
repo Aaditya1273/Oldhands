@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Library | Oldhands{% endblock %}
+{% block main %}
+<h1>What Oldhands knows</h1>
+{% if lessons %}<ul class="list">{% for l in lessons %}<li><a class="whole" href="/lessons/{{ l.id }}"><h3>{{ l.title or "Unnamed sound" }}</h3>
+<p>{{ l.machine }}{% if l.expert %}, {{ l.expert }}{% endif %}. {{ l.clips }} recordings.
+{% if l.status == "live" %}Ready{{ ", waiting for Pinecone" if l.unsearched }}.{% elif l.status == "held" %}On hold.{% elif l.status == "answered" %}Answered. Check the words.{% else %}Not finished.{% endif %}</p></a></li>{% endfor %}</ul>
+{% else %}<p>Nothing yet. <a href="/teach">Teach the first sound</a>.</p>{% endif %}
+{% if can_import %}<form method="post" action="/library/import-gate"><p>You already recorded a bicycle for the sound check. Use those recordings as the first three lessons.</p><button type="submit">Use the sound check recordings</button></form>{% endif %}
+<h2>Connected services</h2>
+<ul class="list">{% for s in services %}<li><h3>{{ s.name }}</h3><p>It {{ s.job }}. {{ s.error or "Working." }} {{ s.used }} of {{ s.most }} calls used today.</p></li>{% endfor %}</ul>
+<form method="post" action="/sync"><button type="submit">Send waiting items now</button></form>
+{% if leftovers %}<h2>Delete these in Box yourself</h2>
+<p>You deleted these recordings. Box does not let Oldhands delete its copies, so they still exist there.</p>
+<ul class="list">{% for x in leftovers %}<li><p><a href="https://app.box.com/file/{{ x.ref }}" rel="noreferrer" target="_blank">{{ x.name }}</a></p><form method="post" action="/leftovers/{{ x.id }}/done"><button type="submit">I deleted it</button></form></li>{% endfor %}</ul>{% endif %}
+<h2>Set-up</h2>
+<p><a href="/gate">Sound check recordings</a></p><p><a href="/demo-setup">Public demo samples</a></p><p><a href="/eval">Accuracy</a></p>
+<form method="post" action="/logout"><button type="submit">Sign out</button></form>
+{% endblock %}

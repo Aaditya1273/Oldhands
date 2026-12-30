@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% import "_macros.html" as m %}
+{% block title %}Sound check | Oldhands{% endblock %}
+{% set names = {"normal": "Normal", "brake_rub": "Brake rub", "card_spokes": "Card in spokes", "unknown": "Unknown sound"} %}
+{% set roles = {"library": ", library", "test": ", test", "unknown": "", "eval": ", round 2", "eval_unknown": ", round 2"} %}
+{% macro name(s) %}{{ names[s.state] }}{{ roles[s.role] }} {{ s.slot }}{% endmacro %}
+{% block main %}
+<h1>Sound check</h1>
+<p id="progress">{% if done == slots | length %}All {{ done }} clips recorded.{% else %}{{ done }} of {{ slots | length }} recorded.{% endif %}</p>
+<h2>{{ name(now) }}</h2>
+<p>{% if now.state == "unknown" %}Make a different sound on the same bicycle, one you have not used yet.
+{% elif now.role == "library" %}Get the sound going, hold the phone about 30 cm away, then record. Move the phone a little between clips.
+{% else %}Stop the wheel, walk away, come back and start again. Use a different angle from the library clips.{% endif %}</p>
+{% if now.state == "unknown" %}<label for="note">What is this sound?</label><input id="note" maxlength="80" autocomplete="off" value="{{ now.clip.note if now.clip }}" placeholder="Example: bell, kickstand, loose mudguard">{% endif %}
+{{ m.recorder("/api/gate/clips/{id}?role=%s&state=%s&slot=%d" | format(now.role, now.state, now.slot), "Record again (replaces this)" if now.clip else "Record 10 seconds", note="#note" if now.state == "unknown" else "") }}
+{% if now.clip %}<audio controls preload="none" src="/clips/{{ now.clip.id }}/audio"></audio>{% endif %}
+{% if last %}<h2>Last saved</h2><audio id="player" controls preload="metadata" src="/clips/{{ last.id }}/audio"></audio><p class="small" id="mic">{{ last.settings | mic }}</p>{% endif %}
+<h2>All clips</h2>
+<ol class="slots">{% for s in slots %}<li><a class="button slot" href="/gate?clip={{ s.id }}" {% if s.id == now.id %}aria-current="true"{% endif %}>{{ "✓" if s.clip else "To do:" }} {{ name(s) }}{% if s.clip and s.clip.note %} ({{ s.clip.note }}){% endif %}</a></li>{% endfor %}</ol>
+{% endblock %}
