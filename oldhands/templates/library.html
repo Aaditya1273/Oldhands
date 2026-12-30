@@ -2,9 +2,10 @@
 {% block title %}Library | Oldhands{% endblock %}
 {% block main %}
 <h1>What Oldhands knows</h1>
-{% if lessons %}<ul class="list">{% for l in lessons %}<li><a class="whole" href="/lessons/{{ l.id }}"><h3>{{ l.title or "Unnamed sound" }}</h3>
-<p>{{ l.machine }}{% if l.expert %}, {{ l.expert }}{% endif %}. {{ l.clips }} recordings.
-{% if l.status == "live" %}Ready{{ ", waiting for Pinecone" if l.unsearched }}.{% elif l.status == "held" %}On hold.{% elif l.status == "answered" %}Answered. Check the words.{% else %}Not finished.{% endif %}</p></a></li>{% endfor %}</ul>
+{% if lessons %}<ul class="tiles">{% for l in lessons %}<li><a class="tile {{ l.status }}" href="/lessons/{{ l.id }}"><span class="dot"></span>
+<div><h3>{{ l.title or "Unnamed sound" }}</h3><p>{{ l.machine }}{% if l.expert %}, {{ l.expert }}{% endif %}. {{ l.clips }} recording{{ "s" if l.clips != 1 }}.</p></div>
+<span class="state">{% if l.status == "live" %}Ready{{ ", not in Pinecone yet" if l.unsearched }}{% elif l.status == "held" %}On hold{% elif l.status == "answered" %}Check the words{% else %}Not finished{% endif %}</span></a></li>{% endfor %}</ul>
+<a class="button" href="/teach">Teach another sound</a>
 {% else %}<p>Nothing yet. <a href="/teach">Teach the first sound</a>.</p>{% endif %}
 {% if leftovers %}<h2>Delete these in Box yourself</h2>
 <p>You deleted these recordings. Box does not let Oldhands delete its copies, so they still exist there.</p>

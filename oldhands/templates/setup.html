@@ -3,6 +3,8 @@
 {% block main %}
 <h1>Set-up</h1>
 <p>{% if next %}Do these in order. The yellow button is always your next step.{% else %}Everything is done. <a href="/ask">Ask about a sound</a>.{% endif %}</p>
+{% set finished = steps | selectattr("done") | list | length %}
+<p><label for="how-far">{{ finished }} of {{ steps | length }} steps done</label><progress class="meter" id="how-far" max="{{ steps | length }}" value="{{ finished }}"></progress></p>
 <ol class="list steps">{% for s in steps %}<li {% if s is sameas next %}aria-current="step"{% endif %}>
   <h2>{{ loop.index }}. {{ s.title }}</h2>
   <p>{% if s.done %}Done. {% endif %}{{ s.status }}</p>

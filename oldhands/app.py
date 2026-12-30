@@ -240,10 +240,12 @@ def logout(request: Request):
 
 @app.get("/")
 def home(request: Request):
+    if "app" in request.query_params and _signed_in(request):
+        return RedirectResponse("/ask", 303)  # the installed app opens on the recorder, not on the story
     ready = {r["slot"]: r["name"] for r in db.rows("SELECT d.slot, m.name FROM demo_samples d JOIN clips c ON c.id = d.clip_id"
                                                    " JOIN machines m ON m.id = c.machine_id")}
     return page(request, "home.html", here="home", machine=", ".join(sorted(set(ready.values()))), samples={k: v for k, v in DEMO_SLOTS.items() if k in ready and k != "again"},
-                sandbox={"unknown", "again"} <= set(ready))
+                sandbox={"unknown", "again"} <= set(ready), measured=(db.DATA / "eval.json").exists())
 
 
 def _result(request: Request, result: dict, **more):

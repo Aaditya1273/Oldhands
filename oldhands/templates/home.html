@@ -1,14 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Oldhands: hear what your teacher said{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/home.css">{% endblock %}
 {% block width %}full{% endblock %}
 {% block main %}
-<section class="hero">
-  <img src="/static/art/hero.webp" width="1536" height="1024" alt="Illustration: an old mechanic leans over a belt-driven machine with one hand cupped behind his ear, listening." fetchpriority="high">
-  <div>
-    <h1>The machine makes a noise. Your teacher's voice answers.</h1>
-    <p>Oldhands remembers what your teacher said the last time a machine made that sound, and plays it back in their own voice. If it has never heard the sound, it says so and helps you ask.</p>
-    <div class="row">{% if samples %}<a class="button lamp" href="#demo">Hear it work</a>{% else %}<a class="button lamp" href="#how">See how it works</a>{% endif %}
-      <a class="button get-app" href="#app">Get the app</a></div>
+{# Each scene is a tall section with one screen that stays still. scroll.js writes how far through it you are into --p. #}
+<section class="scene hero" data-scene data-out="0">
+  <div class="pin">
+    <div class="art" role="img" aria-label="Illustration: an old mechanic leans over a belt-driven machine with one hand cupped behind his ear, listening.">
+      <img class="wall" src="/static/art/wall.webp" width="1536" height="1024" alt="">
+      <span class="rings"><i></i><i></i><i></i></span>
+      <img class="man" src="/static/art/man.webp" width="1536" height="1024" alt="" fetchpriority="high">
+    </div>
+    <div class="copy">
+      <h1>The machine makes a noise. Your teacher's voice answers.</h1>
+      <p>Hold your phone near a noisy machine. If Oldhands knows that noise, it plays what your teacher told you about it, in their own voice.</p>
+      <div class="row">{% if samples %}<a class="button lamp" href="#demo">Hear it work</a>{% else %}<a class="button lamp" href="#game">Play the game</a>{% endif %}
+        <a class="button get-app" href="#app">Get the app</a></div>
+    </div>
+    <p class="hush" aria-hidden="true">Listen.</p>
   </div>
 </section>
 
@@ -44,42 +53,115 @@
   </section>
 </div>{% endif %}
 
-<section class="band" id="how">
-  <h2>Teach it once. Hear it every time.</h2>
-  <ol class="story">
-    <li><img src="/static/art/ask.webp" width="800" height="800" loading="lazy" alt="Illustration: an apprentice alone at night holds a phone close to a noisy machine.">
-      <h3>1. You hear something new</h3>
-      <p>Record 10 seconds. If nothing it knows is close enough, Oldhands says "No match recorded" and names nothing.</p></li>
-    <li><img src="/static/art/teach.webp" width="800" height="800" loading="lazy" alt="Illustration: the old mechanic at home with tea, explaining something into a phone.">
-      <h3>2. Your teacher answers once</h3>
-      <p>Send a link that works one time. They listen to the sound and reply by voice. They need no app and no login.</p></li>
-    <li><img src="/static/art/hear.webp" width="800" height="800" loading="lazy" alt="Illustration: the apprentice smiles as a ribbon of tape with a sound wave streams from the phone.">
-      <h3>3. Next time, it knows</h3>
-      <p>The same sound brings back their real voice, with their name, the date and the words written down.</p></li>
-  </ol>
-  {% if not samples %}<p class="note" id="demo">You can try it here soon. The sample recordings are not published yet. They will be real recordings of a machine and a real person's answers, not computer-made ones.</p>{% endif %}
+<section class="scene night" data-scene data-steps="4" data-step="0">
+  <div class="pin">
+    <img src="/static/art/night.webp" width="1536" height="1024" alt="Illustration: an apprentice alone in a dark workshop, worried, beside a machine making a harsh noise." loading="lazy">
+    <h2 class="unseen">Why Oldhands exists</h2>
+    <div class="lines">
+      <p>It's late. The machine starts making a strange noise.</p>
+      <p>The one person who knows that noise has gone home.</p>
+      <p>They explained it once. You can't remember what they said.</p>
+      <p>Oldhands remembers.</p>
+    </div>
+    <div class="wave" id="wave" aria-hidden="true"></div>
+  </div>
 </section>
 
-<section class="band rules">
-  <h2>It would rather say nothing than guess</h2>
+<section class="scene how" id="how" data-scene data-steps="4" data-step="0">
+  <div class="pin">
+    <div class="captions">
+      <h2>How it works</h2>
+      <ol>
+        <li><h3>Hold it near the noise</h3><p>One big button. Ten seconds. That is all it needs.</p></li>
+        <li><h3>New noise? It says so</h3><p>It never makes up an answer. It helps you ask the person who knows.</p></li>
+        <li><h3>Your teacher answers once</h3><p>They tap your link, listen, and talk. No app and no account for them.</p></li>
+        <li><h3>Next time, you hear them</h3><p>Same noise, their real voice, with the date and the words written down.</p></li>
+      </ol>
+    </div>
+    <div class="device" role="img" aria-label="Example phone screens for the four steps: recording, no match, the teacher recording an answer, and the teacher's voice playing.">
+      <div class="glass" aria-hidden="true">
+        <div class="screen s1"><b>What is the fan doing?</b><span class="dial"><em></em></span><small>Listening</small></div>
+        <div class="screen s2"><b>No match recorded</b><p>Oldhands has not been taught this one, so it names nothing.</p><span class="fake">Ask my teacher</span></div>
+        <div class="screen s3"><b>Do you know this sound?</b><span class="mini play">Play the machine</span><span class="fake red">Recording your answer</span><small>This link works one time</small></div>
+        <div class="screen s4"><b>Your teacher has heard this before</b><div class="reel"><span class="track"></span><strong>Your teacher</strong><p>Their voice, their words, the day they said it.</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="words" aria-hidden="true">
+  <p data-drift="-1"><span>grrrrr</span><span>tik tik tik</span><span>eeeeeek</span><span>clunk</span><span>whirrrr</span><span>bzzzzt</span></p>
+  <p data-drift="1"><span>thud thud</span><span>shhhhhh</span><span>rattle</span><span>hummmm</span><span>ping</span><span>skrrrt</span></p>
+</section>
+
+<section class="band game" id="game">
+  <div>
+    <h2>Can your ears do it?</h2>
+    <p>Every noise means something. Play the mystery noise, then find the machine that made it. This is the job Oldhands does for you.</p>
+    <p class="small">Computer-made sounds, just for this game. Turn your volume up a little.</p>
+  </div>
+  <div class="board" id="board">
+    <button type="button" class="mystery" id="mystery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg><span>Play the mystery noise</span></button>
+    <ul id="picks">{% for n in ("A", "B", "C") %}<li><button type="button" class="hear" aria-label="Play {{ n }}, a machine"><canvas width="300" height="90" aria-hidden="true"></canvas><span>Play {{ n }}</span></button>
+      <button type="button" class="pick" aria-label="It was {{ n }}">It was {{ n }}</button></li>{% endfor %}</ul>
+    <p id="verdict" role="status">Round 1 of 3. Start with the mystery noise.</p>
+  </div>
+</section>
+
+<section class="cards" aria-labelledby="cards-title">
+  <h2 id="cards-title">Built to be trusted</h2>
+  <article class="card c1"><h3>It never guesses</h3><p>If no recording is close enough, you see "No match". You never see a made-up reason or a maybe.</p><div class="pic gap" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></article>
+  <article class="card c2"><h3>Normal is not the same as safe</h3><p>When a machine sounds like its normal self, Oldhands still tells you that this is no promise.</p><div class="pic level" aria-hidden="true"><i></i></div></article>
+  <article class="card c3"><h3>It tests itself before it learns</h3><p>If a new lesson would confuse the noises it already knows, it keeps that lesson on hold and tells you why.</p><div class="pic odd" aria-hidden="true"><i></i><i></i><i></i><i></i></div></article>
+  <article class="card c4"><h3>Their voice, their choice</h3><p>Your teacher decides if anyone else may hear their answer. You can delete it from the app at any time.</p><img src="/static/art/teach.webp" width="800" height="800" loading="lazy" alt="Illustration: the old mechanic at home with tea, explaining something into a phone."></article>
+</section>
+
+<section class="scene who" data-scene data-steps="3" data-step="0">
+  <div class="pin">
+    <h2>Made for</h2>
+    <ul class="lit">
+      <li>the apprentice on the night shift</li>
+      <li>the farmer with the old pump</li>
+      <li>the family that kept the sewing machine</li>
+    </ul>
+    <p>Anyone who is learning from someone who just knows.</p>
+  </div>
+</section>
+
+<section class="band inside" id="inside">
+  <h2>What is inside</h2>
   <dl>
-    <div><dt>No match means no answer</dt><dd>Oldhands never writes a diagnosis. It repeats an answer your teacher gave, or shows none.</dd></div>
-    <div><dt>Normal is not a promise</dt><dd>When a sound is closest to a normal one, it also tells you that this does not mean the machine is safe.</dd></div>
-    <div><dt>New lessons are tested first</dt><dd>If a new recording would confuse the sounds it already knows, it holds the lesson back and says why.</dd></div>
+    <div><dt>10 seconds</dt><dd>The length of every machine recording. It is kept exactly as your phone heard it.</dd></div>
+    <div><dt>0.35 seconds</dt><dd>About how long the sound model takes on each recording. It runs on our own small computer, so machine sounds are not sent to a model company.</dd></div>
+    <div><dt>1 Fly.io Sprite</dt><dd>One small computer holds the whole product. It sleeps when nobody needs it and woke in 5.9 and 7.6 seconds in our two tests.</dd></div>
+    <div><dt>3 connectors</dt><dd>Deepgram writes down the teacher's words and is working today. Pinecone search and Box copies are built and switch on when they are connected.</dd></div>
   </dl>
 </section>
 
-<section class="band get-app" id="app">
-  <div class="app">
-    <div>
-      <h2>Keep it in your pocket</h2>
-      <p>Oldhands for Android. Press and hold the icon, choose "Record a sound" and start listening.</p>
-      <p><a class="button lamp" href="https://github.com/Aaditya1273/Oldhands/releases/latest/download/oldhands.apk">Download for Android</a></p>
-      <p class="small">It is a direct download, not from the Play Store, so your phone will ask you to allow it. On iPhone, open this page in Safari, tap Share, then Add to Home Screen.</p>
-    </div>
-    <img src="/static/art/phone.webp" width="540" height="1200" loading="lazy" alt="The Oldhands app on a phone.">
+<section class="band faq" id="questions">
+  <h2>Good questions</h2>
+  <div>
+    <details><summary>Does it tell me what is broken?</summary><p>Only if your teacher already did. Oldhands plays back a real answer from a real person. It never writes its own.</p></details>
+    <details><summary>What if my teacher is not good with phones?</summary><p>They open one link, press play, and talk. If they are next to you, they can also answer on your phone.</p></details>
+    <details><summary>How is this different from asking a chatbot?</summary><p>A chatbot has never stood next to your machine. Your teacher has. Oldhands only matches sounds and plays what your teacher said.</p></details>
+    <details><summary>How accurate is it?</summary><p>{% if measured %}The results, with the mistakes, are on the <a href="/eval">accuracy page</a>.{% else %}We have not measured it on a real machine yet, so we do not claim a number. The result will be on the <a href="/eval">accuracy page</a>, with the mistakes.{% endif %}</p></details>
+    <details><summary>Who can hear my recordings?</summary><p>The person who signs in, and the teacher you send a link to. Recordings are public only when they are chosen as samples for this page. Spoken answers go to Deepgram to be written down.</p></details>
+    {% if not samples %}<details open><summary>Can I try it with a real machine here?</summary><p>Soon. The sample recordings are not published yet. They will be real recordings of a machine and a real person's answers, not computer-made ones.</p></details>{% endif %}
   </div>
 </section>
+
+<section class="scene last" id="app" data-scene>
+  <div class="pin">
+    <img src="/static/art/end.webp" width="1536" height="1024" loading="lazy" alt="Illustration: the mechanic's stool stands empty and the apron hangs on its hook. A phone on the stool sends out a long ribbon of tape with a sound wave.">
+    <div class="copy">
+      <h2>Old hands retire. What they know can stay.</h2>
+      <div class="get-app"><a class="button lamp" href="https://github.com/Aaditya1273/Oldhands/releases/latest/download/oldhands.apk">Download for Android</a>
+      <p class="small">A direct download, not from the Play Store, so your phone will ask you to allow it. On iPhone, open this page in Safari, tap Share, then Add to Home Screen.</p></div>
+    </div>
+  </div>
+</section>
+<script type="module" src="/static/scroll.js"></script>
+<script type="module" src="/static/game.js"></script>
 {% endblock %}
 {% block footer %}<footer><p class="small"><a href="/eval">How accurate is it?</a> &nbsp; <a href="https://github.com/Aaditya1273/Oldhands">Source code</a> &nbsp; {% if owner %}<a href="/ask">Open your workshop</a>{% else %}<a href="/login">Owner sign-in</a>{% endif %}</p>
 <p class="small">The pictures are illustrations made with Codex. They do not show a real teacher.</p></footer>{% endblock %}

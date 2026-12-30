@@ -3,18 +3,20 @@
 {% block main %}
 {% for w in waiting %}<p class="note"><a href="/lessons/{{ w.id }}">{% if w.status == "held" %}{{ w.title or "A sound" }} is on hold. See why.{% else %}{{ w.expert or "The teacher" }} answered about the {{ w.machine }}. Check the words.{% endif %}</a></p>{% endfor %}
 {% if chosen %}
-<h1>What is the {{ chosen.name }} doing?</h1>
-<p>Hold the phone about 20 cm from the sound.</p>
+{% if machines | length > 1 %}<nav aria-label="Machines" class="plain"><ul class="chips">{% for x in machines %}<li><a class="button" href="/ask?machine={{ x.id }}" {% if x.id == chosen.id %}aria-current="true"{% endif %}>{{ x.name }}</a></li>{% endfor %}</ul></nav>{% endif %}
+<h1 class="center">What is the {{ chosen.name }} doing?</h1>
 {{ m.recorder("/api/clips/{id}?machine=%d" | format(chosen.id), "Record 10 seconds") }}
+<p class="center">Hold the phone about 20 cm from the sound.</p>
 {% if not chosen.sounds %}<p class="note">Oldhands knows no sounds for this machine yet, so every recording will be a new one. <a href="/teach">Teach it the first sound</a>.</p>{% endif %}
-{% if machines | length > 1 %}<h2>Other machines</h2><ul class="list">{% for x in machines if x.id != chosen.id %}<li><a href="/ask?machine={{ x.id }}">{{ x.name }}</a></li>{% endfor %}</ul>{% endif %}
+<details><summary>Add another machine</summary>
 {% else %}
 <h1>Which machine do you work on?</h1>
+<p>Give it a name you will recognise. You can add more later.</p>
 {% endif %}
 <form method="post" action="/machines">
-  {% if chosen %}<h2>Add a machine</h2>{% endif %}
   <label for="name">Machine name</label>
   <input id="name" name="name" maxlength="60" required autocomplete="off" placeholder="Example: blue bicycle">
   <button type="submit" {% if not chosen %}class="big"{% endif %}>Add machine</button>
 </form>
+{% if chosen %}</details>{% endif %}
 {% endblock %}
