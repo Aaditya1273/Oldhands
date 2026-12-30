@@ -13,6 +13,7 @@ Nothing here has been posted or submitted. The owner does both.
 | Agent name | Oldhands |
 | Connectors | Deepgram, Pinecone, Box. List only the ones that are connected and shown as "Working" on `/setup` |
 | Public demo URL | https://oldhands-caq7z.sprites.app |
+| Android app | https://github.com/Aaditya1273/Oldhands/releases/latest/download/oldhands.apk |
 | Public GitHub repo | https://github.com/Aaditya1273/Oldhands |
 | Fly account email | Fill in only if it differs from the contact email |
 | Social post link | Paste after posting |
@@ -33,7 +34,7 @@ Check every sentence is true for you before posting. Change the first two lines 
 
 | Time | Picture | Words |
 |---|---|---|
-| 0–8 s | You alone beside the bicycle. The noise starts | "I'm alone, and it's making a noise I don't know." |
+| 0–8 s | You alone beside the machine. The noise starts | "I'm alone, and it's making a noise I don't know." |
 | 8–20 s | Phone, one tap, 10-second recording (cut short) | "Oldhands listens for ten seconds." |
 | 20–32 s | The teacher's voice plays. Keep the sound clean, say nothing | *(the teacher's real voice)* |
 | 32–42 s | A new noise. "No match recorded" | "It doesn't know this one, so it says so. It never guesses." |

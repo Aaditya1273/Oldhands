@@ -1,12 +1,20 @@
+<div align="center">
+
+<a href="https://oldhands-caq7z.sprites.app"><img src="oldhands/static/art/share.jpg" alt="Oldhands. The machine makes a noise. Your teacher's voice answers. An old mechanic leans over a machine with one hand cupped behind his ear." width="100%"></a>
+
 # Oldhands
 
-**When I'm alone and a machine makes a noise I don't know, Oldhands plays what my teacher said the last time it made that sound.**
+**When I'm alone and a machine makes a noise I don't know,<br>Oldhands plays what my teacher said the last time it made that sound.**
 
-**Live demo:** https://oldhands-caq7z.sprites.app (no login or microphone needed)
+### [Try it live](https://oldhands-caq7z.sprites.app) &nbsp; | &nbsp; [Get the Android app](https://github.com/Aaditya1273/Oldhands/releases/latest/download/oldhands.apk)
+
+Fly.io Hack-mas. One Sprite. Never a made-up diagnosis.
+
+</div>
 
 **Video:** not recorded yet.
 
-> **Status, Dec 29, 2026:** the app is built, tested and live. Still missing: real bicycle recordings, the teacher's answers, the three partner connections and any accuracy result. The home page says the samples are not published yet. This note will be updated as each part is done.
+> **Status, Dec 30, 2026:** the site and the Android app are built and live. Deepgram is connected and working. Still missing: recordings of a real machine, the public samples, the Pinecone and Box connections, and any accuracy result. This note is updated as each part is done.
 
 ## See it in 60 seconds
 
@@ -24,12 +32,50 @@ An experienced mechanic knows a machine by its sound. An apprentice hears the sa
 
 ## The loop
 
+<table>
+<tr>
+<td width="33%"><img src="oldhands/static/art/ask.webp" alt="An apprentice alone at night holds a phone close to a noisy machine"></td>
+<td width="33%"><img src="oldhands/static/art/teach.webp" alt="The old mechanic at home with tea, explaining something into a phone"></td>
+<td width="33%"><img src="oldhands/static/art/hear.webp" alt="The apprentice smiles as a ribbon of tape with a sound wave streams from the phone"></td>
+</tr>
+<tr>
+<td align="center"><b>1. You hear something new</b></td>
+<td align="center"><b>2. Your teacher answers once</b></td>
+<td align="center"><b>3. Next time, it knows</b></td>
+</tr>
+</table>
+
 1. **Unknown sound.** Record 10 seconds. If nothing is close enough, Oldhands says so.
 2. **Ask the teacher.** Record it three more times and send a link that works once. The teacher listens, answers by voice, and taps Normal or Problem. No login.
 3. **Learn.** Deepgram writes down the words and the owner checks them. Oldhands then re-tests the sounds it already knew. If the new recordings would break an older sound, it holds them back and says why.
 4. **Recognise.** Next time, it plays the teacher's own voice with the name, date and words.
 
 It never writes a diagnosis. It repeats a confirmed answer or shows none.
+
+## The app
+
+Every screen here is the real Android app, running on an emulator with a test recording.
+
+<table>
+<tr>
+<td width="25%"><img src="docs/screens/home.webp" alt="Home screen with the headline and the mechanic"></td>
+<td width="25%"><img src="docs/screens/setup.webp" alt="Set-up screen with five steps and one yellow button"></td>
+<td width="25%"><img src="docs/screens/recording.webp" alt="Recording screen with a red button counting down"></td>
+<td width="25%"><img src="docs/screens/result.webp" alt="Result screen: No match recorded, with an Ask my teacher button"></td>
+</tr>
+<tr>
+<td align="center"><b>Open it</b></td>
+<td align="center"><b>One next step</b></td>
+<td align="center"><b>Record 10 seconds</b></td>
+<td align="center"><b>No match, no guess</b></td>
+</tr>
+</table>
+
+- **[Download the APK](https://github.com/Aaditya1273/Oldhands/releases/latest/download/oldhands.apk)** (Android 10 or newer). It is not on the Play Store, so Android asks you to allow it.
+- **It shows the live site** and adds three things: a "Record a sound" shortcut when you hold the icon, Android's own microphone permission, and the share sheet for sending your teacher the link.
+- **iPhone:** open the site in Safari, tap Share, then Add to Home Screen.
+- It has been tested on an Android 15 emulator, not yet on a real phone. The code is in [`android/`](android).
+
 
 ## Why it needs a persistent Sprite
 
@@ -46,7 +92,7 @@ It never writes a diagnosis. It repeats a confirmed answer or shows none.
 | **Pinecone** | Finds the nearest confirmed sound for that machine | The Sprite searches its own copy, and the result says so |
 | **Box** | Keeps every original recording and a database copy after each change, outside the Sprite | Uploads wait and are retried |
 
-The app looks for connectors while it runs (`sprite-env connectors find`). Its code is tested against a stand-in gateway. **It has not yet run against the real partners.**
+The app looks for connectors while it runs (`sprite-env connectors find`). **Deepgram has run through the real connector. Pinecone and Box are not connected yet**, so their code has only been tested against a stand-in gateway. Until then the Sprite does the search and keeps the recordings.
 
 ## How it fits together
 
@@ -75,9 +121,19 @@ A recording is cut into three overlapping 5-second windows. Each becomes 512 num
 
 **Accuracy has not been measured yet.** Until it is, the app uses a provisional limit of 0.90 and says so beside every result.
 
+One practice run with household objects, not a machine, on Dec 30:
+
+| What was recorded | Similarity (must be above 0.90) | What Oldhands did |
+|---|---|---|
+| A coin shaken in a glass, taught with 4 recordings, then asked again | 0.93 | Played the recorded voice |
+| A different sound | 0.60 | "No match recorded" |
+| A coin shaken in a steel bottle, 4 recordings that did not sound alike | 0.48 to 0.80 between them | Refused to learn it, and said why |
+
+That is one right match and one right refusal. It shows the loop working and says nothing about accuracy.
+
 The method was fixed before any recording was made:
 
-- **Go or no-go check:** 23 recordings of one bicycle in three states, plus 5 sounds it was not taught. It passes only if one limit gives at least 5 of 6 known sounds right, 0 of 4 faults called normal, and at least 4 of 5 unknown sounds rejected.
+- **Go or no-go check:** 23 recordings of one machine: 18 of three known states and 5 sounds it was not taught. It passes only if one limit gives at least 5 of 6 known sounds right, 0 of 4 faults called normal, and at least 4 of 5 unknown sounds rejected.
 - **Final test:** the limit is frozen, then 18 new recordings are made on a later day. The code refuses recordings made before the freeze.
 - **Baseline:** a simple log-mel nearest-neighbour method runs on the same recordings.
 
@@ -94,7 +150,8 @@ Hack-mas has not published judging criteria that we could find. This table cover
 | Requirement or claim | Proof | Where | Check it |
 |---|---|---|---|
 | Runs on a Sprite | Live site | https://oldhands-caq7z.sprites.app/health | `curl https://oldhands-caq7z.sprites.app/health` |
-| Uses at least one Sprites connector | Code is ready. **Not connected yet** | `oldhands/partners.py` | `uv run pytest -q -k "partner or connector"` |
+| Uses at least one Sprites connector | Deepgram writes down the spoken answers. Pinecone and Box are not connected yet | `oldhands/partners.py` | `uv run pytest -q -k "partner or connector"` |
+| There is an app too | Signed APK | [`android/`](android) | [Download it](https://github.com/Aaditya1273/Oldhands/releases/latest/download/oldhands.apk) |
 | Built during Hack-mas | Commit dates | Git history | `git log --reverse --format='%ad %s'` |
 | Public demo without login | Works at phone size with no microphone | `tests/test_browser.py` | `uv run pytest -q -k judge` |
 | Never shows a guess below the limit | One function decides what is shown | `match()` in `oldhands/library.py` | `uv run pytest -q -k "limit and not rate"` |
@@ -127,6 +184,8 @@ uv run pytest -q -n auto
 
 Deploy to your own Sprite with `scripts/deploy.sh <org> <sprite>`, then add the connectors in the Fly dashboard. Recover from Box with `python -m oldhands.backup restore <new-empty-folder>`. It never overwrites a folder that has files in it.
 
+Build the Android app with `./gradlew assembleRelease` inside [`android/`](android). It needs JDK 17 and the Android SDK.
+
 ## Safety
 
 - "No match" and "normal" both say that the machine may still be unsafe.
@@ -137,7 +196,8 @@ Deploy to your own Sprite with `scripts/deploy.sh <org> <sprite>`, then add the 
 
 ## Limitations
 
-- Built and tested around one bicycle. Other machines are untested.
+- No real machine has been tested yet. So far there is only the practice run above.
+- The Android app has not been tried on a real phone.
 - Phones may process sound even when asked not to. The app shows what the phone reported.
 - Room noise, distance and a different phone can change the result.
 - The planned test is small, so results are shown as counts.
@@ -150,4 +210,4 @@ A teacher's voice is public only if they allow it. On the one-time link they cho
 
 ## Credits
 
-Sound model: [LAION CLAP](https://huggingface.co/laion/clap-htsat-unfused) (Apache-2.0), using the [ONNX conversion by Xenova](https://huggingface.co/Xenova/clap-htsat-unfused). Typeface: Barlow (SIL Open Font License).
+Sound model: [LAION CLAP](https://huggingface.co/laion/clap-htsat-unfused) (Apache-2.0), using the [ONNX conversion by Xenova](https://huggingface.co/Xenova/clap-htsat-unfused). Typeface: Barlow (SIL Open Font License). The logo and pictures were made with Codex image generation. They are illustrations and do not show a real teacher.
