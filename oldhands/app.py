@@ -333,3 +333,109 @@ async def put_answer(voice_id: uuid.UUID, kind: str, request: Request, public: b
     await bg(library.answer_link, token, str(voice_id), ext, body, kind, public)
     worker.kick()
     return {"next": ""}
+
+
+# --- the owner: ask
+
+def _machines():
+    return db.rows("SELECT m.*, (SELECT count(*) FROM lessons l WHERE l.machine_id = m.id AND l.status = 'live') AS sounds"
+                   " FROM machines m ORDER BY m.id")
+
+
+@app.get("/ask", dependencies=OWNER)
+def ask_page(request: Request, machine: int = 0):
+    machines = _machines()
+    chosen = next((m for m in machines if m["id"] == machine), machines[0] if machines else None)
+    waiting = db.rows("SELECT l.id, l.expert, l.title, l.status, m.name AS machine FROM lessons l JOIN machines m ON m.id = l.machine_id"
+                      " WHERE l.status IN ('answered', 'held') ORDER BY l.created_at")
+    return page(request, "ask.html", machines=machines, chosen=chosen, waiting=waiting, here="ask")
+
+
+@app.post("/machines", dependencies=OWNER)
+async def add_machine(request: Request):
+    name = (await _form(request)).get("name")
+    if not name:
+        raise HTTPException(400, "Type the machine's name.")
+    await bg(db.run, "INSERT OR IGNORE INTO machines (name) VALUES (?)", name)
+    row = await bg(db.one, "SELECT id FROM machines WHERE name = ?", name)
+    return RedirectResponse(f"/ask?machine={row['id']}", 303)
+
+
+@app.put("/api/clips/{clip_id}", dependencies=OWNER)
+async def put_recording(clip_id: uuid.UUID, request: Request, machine: int, lesson: str = "", demo: str = "", settings: str = "{}"):
+    """A 10-second machine recording: a question, a lesson clip or a demo sample."""
+    kept, cid = _settings(settings), str(clip_id)
+    clip = await bg(library.get_clip, cid)
+    if clip is None:
+        if not await bg(db.one, "SELECT 1 FROM machines WHERE id = ?", machine):
+            raise HTTPException(400, "Choose a machine first.")
+        if lesson and not await bg(db.one, "SELECT 1 FROM lessons WHERE id = ? AND machine_id = ? AND status IN ('collecting', 'held')", lesson, machine):
+            raise HTTPException(409, "This lesson is not taking recordings.")
+        if demo and demo not in DEMO_SLOTS:
+            raise HTTPException(400, "Unknown sample.")
+        body, ext = await _recording(request)
+        await bg(library.add_clip, cid, machine, lesson or None, ext, body, kept)
+    clip = await bg(library.prepare, cid)
+    if clip["status"] == "unusable":
+        raise HTTPException(422, clip["error"])
+    worker.kick()
+    if demo:
+        await bg(db.run, "INSERT INTO demo_samples VALUES (?, ?) ON CONFLICT (slot) DO UPDATE SET clip_id = excluded.clip_id", demo, cid)
+        return {"next": "/demo-setup"}
+    if clip["lesson_id"]:
+        return {"next": f"/lessons/{clip['lesson_id']}"}
+    await bg(library.ask, cid)
+    return {"next": f"/asks/{cid}"}
+
+
+@app.get("/clips/{clip_id}/audio", dependencies=OWNER)
+def recording_audio(clip_id: uuid.UUID):
+    path = db.wav_path(str(clip_id))
+    if not path.is_file():
+        raise HTTPException(404, "There is no such recording.")
+    return FileResponse(path, media_type="audio/wav")
+
+
+def _found(row, what="recording"):
+    if not row:
+        raise HTTPException(404, f"That {what} was deleted or never existed.")
+    return row
+
+
+@app.get("/asks/{clip_id}", dependencies=OWNER)
+def ask_result(clip_id: uuid.UUID, request: Request):
+    clip = _found(library.get_clip(str(clip_id)))
+    if clip["status"] != "ready":
+        raise HTTPException(422, clip["error"] or "This recording was not finished. Record it again.")
+    result = library.ask(clip["id"])
+    lesson = library.get_lesson(result["lesson_id"]) if result["lesson_id"] else None
+    return page(request, "ask_result.html", r=result, lesson=lesson, clip=clip, here="ask",
+                gone=bool(result["lesson_id"] and not lesson))
+
+
+@app.post("/asks/{clip_id}/teach", dependencies=OWNER)
+def teach_from_ask(clip_id: uuid.UUID):
+    clip = _found(library.get_clip(str(clip_id)))
+    lesson = clip["lesson_id"] or library.new_lesson(clip["machine_id"], first_clip=clip["id"])
+    return RedirectResponse(f"/lessons/{lesson}", 303)
+
+
+@app.post("/asks/{clip_id}/delete", dependencies=OWNER)
+def delete_ask(clip_id: uuid.UUID):
+    library.delete([_found(library.get_clip(str(clip_id)))])
+    worker.kick()
+    return RedirectResponse("/ask", 303)
+
+
+@app.post("/clips/{clip_id}/delete", dependencies=OWNER)
+def delete_clip(clip_id: uuid.UUID):
+    """Take one bad recording out of an unfinished lesson."""
+    clip = _found(library.get_clip(str(clip_id)))
+    lesson = library.get_lesson(clip["lesson_id"]) if clip["lesson_id"] else None
+    if not lesson or lesson["status"] not in ("collecting", "held"):
+        raise Refused("Only recordings of an unfinished sound can be removed one by one.")
+    if lesson["gate_state"]:
+        raise Refused("This recording is part of the sound check, so it is kept as evidence.")
+    library.delete([clip])
+    worker.kick()
+    return RedirectResponse(f"/lessons/{lesson['id']}", 303)
