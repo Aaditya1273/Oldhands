@@ -22,9 +22,21 @@ const keep = (key, value) => store("readwrite", (s) => s.put(value, key)).catch(
 const forget = (key) => store("readwrite", (s) => s.delete(key)).catch(() => {});
 const kept = (key) => store("readonly", (s) => s.get(key)).catch(() => undefined);
 
+/** How loud the microphone is, 0 to 1. Only for the ring around the button; it never touches the recording. */
+function listen(stream) {
+  try {
+    const context = new AudioContext(), ear = context.createAnalyser(), wave = new Float32Array(ear.fftSize = 8192); // 0.17 s, longer than the 0.1 s between looks, so a short knock is never missed
+    context.createMediaStreamSource(stream).connect(ear);
+    return { close: () => context.close().catch(() => {}), level() {
+      ear.getFloatTimeDomainData(wave);
+      return Math.min(1, 4 * Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length));
+    } };
+  } catch { return null; }
+}
+
 /** Record sound. `raw` asks the phone to leave the sound alone. `stop` is a promise that ends it early. */
 export async function capture({ seconds, raw, onStart, onTick, stop }) {
-  let stream;
+  let stream, ears;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: raw ? RAW : true });
     const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t));
@@ -37,11 +49,12 @@ export async function capture({ seconds, raw, onStart, onTick, stop }) {
     const started = new Promise((ok) => { rec.onstart = ok; });
     rec.start(1000);
     await Promise.race([started, ended]);
+    ears = listen(stream);
     const begin = performance.now();
     let over = false;
     stop?.then(() => { over = true; });
     ended.then(() => { over = true; }, () => { over = true; });
-    for (let t = 0; !over && t < seconds; t = (performance.now() - begin) / 1000) { onTick(t); await wait(100); }
+    for (let t = 0; !over && t < seconds; t = (performance.now() - begin) / 1000) { onTick(t, ears?.level()); await wait(100); }
     if (raw) await wait(700); // a little extra; the server trims to exactly 10 seconds
     if (rec.state !== "inactive") rec.stop();
     await ended;
@@ -54,6 +67,7 @@ export async function capture({ seconds, raw, onStart, onTick, stop }) {
     throw new Error(navigator.mediaDevices ? `Could not record. ${e.message}` : "This browser cannot record. Open the page in Safari or Chrome.");
   } finally {
     stream?.getTracks().forEach((t) => t.stop());
+    ears?.close();
   }
 }
 
@@ -95,7 +109,8 @@ export class Recorder {
       const got = await capture({
         seconds, raw: !this.voice, stop,
         onStart: (t) => { this.button.textContent = t; },
-        onTick: (t) => {
+        onTick: (t, level = 0) => {
+          this.button.style.setProperty("--level", level.toFixed(2));
           if (meter.hidden) { meter.hidden = false; this.button.classList.add("recording"); this.status("Recording"); if (this.arm) { this.arm(); this.button.disabled = false; } }
           meter.value = t / seconds;
           this.button.textContent = this.voice ? `Recording ${Math.floor(t)} s. Tap to stop` : `Recording: ${Math.ceil(seconds - t)}`;
@@ -112,6 +127,7 @@ export class Recorder {
       this.status("");
       this.button.disabled = false;
       this.button.classList.remove("recording");
+      this.button.style.removeProperty("--level");
       this.button.textContent = this.el.dataset.label;
     }
     if (!this.pending) return;

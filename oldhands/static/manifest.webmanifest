@@ -1,7 +1,7 @@
 {
   "id": "/", "name": "Oldhands", "short_name": "Oldhands",
   "description": "Hear what your teacher said the last time a machine made that sound.",
-  "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#14342b", "theme_color": "#14342b",
+  "start_url": "/?app", "scope": "/", "display": "standalone", "background_color": "#14342b", "theme_color": "#14342b",
   "icons": [
     {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
     {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}

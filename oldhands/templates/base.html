@@ -15,16 +15,17 @@
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="stylesheet" href="/static/style.css">
 <script type="module" src="/static/app.js"></script>
+{% block head %}{% endblock %}
 </head>
-<body>
+<body{% if owner %} class="workshop"{% endif %}>
 <a class="skip" href="#main">Skip to the main part</a>
 <header><div>
-  <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="40" height="40">Oldhands</a>
+  <a class="brand" href="/"><img src="/static/mark.svg" alt="" width="40" height="40">Oldhands</a>
   {% if owner %}<nav aria-label="Main">
-    <a href="/ask" {% if here == "ask" %}aria-current="page"{% endif %}>Ask</a>
-    <a href="/teach" {% if here == "teach" %}aria-current="page"{% endif %}>Teach</a>
-    <a href="/library" {% if here == "library" %}aria-current="page"{% endif %}>Library</a>
-    <a href="/setup" {% if here == "setup" %}aria-current="page"{% endif %}>Set-up</a>
+    <a href="/ask" {% if here == "ask" %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Ask</a>
+    <a href="/teach" {% if here == "teach" %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-9l-4 4v-4H4zM8 9h8M8 12h5"/></svg>Teach</a>
+    <a href="/library" {% if here == "library" %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l5 15.5"/></svg>Library</a>
+    <a href="/setup" {% if here == "setup" %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Set-up</a>
   </nav>
   {% elif here in ("home", "eval", "login") %}<nav aria-label="Main">
     <a href="/#how">How it works</a>

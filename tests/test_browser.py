@@ -90,6 +90,8 @@ def check(page, name):
             page.evaluate("Promise.all([...document.images].map(i => { i.loading = 'eager'; return i.decode() }))")
             page.screenshot(path=Path(SHOTS) / f"{name}-{width}.png", full_page=True)
     page.set_viewport_size({"width": 390, "height": 844})
+    page.wait_for_timeout(100)  # let the resize start any fades, then measure the colours people end up seeing
+    page.evaluate("Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {})))")
     found = Axe().run(page, options={"runOnly": ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]})
     assert found.violations_count == 0, f"{name}: {found.generate_report()}"
 
@@ -211,6 +213,8 @@ def test_the_whole_loop_from_unknown_sound_to_the_teachers_voice(page, server, a
 
     page.goto(server + "/ask")
     page.get_by_role("button", name="Record 10 seconds").click()
+    page.evaluate("""() => new Promise(ok => { const b = document.querySelector('.recorder .big');
+        const t = setInterval(() => { if (b.style.getPropertyValue('--level') > 0) { clearInterval(t); ok(); } }, 30); })""")  # the ring hears the sound
     expect(page.get_by_role("heading", name="Test Voice has heard this before")).to_be_visible(timeout=30_000)
     page.get_by_role("button", name="Play Test Voice's answer").click()
     expect(page.locator(".voice.playing")).to_be_visible()
@@ -268,3 +272,31 @@ def test_owner_pages(page, server, api):
     expect(page.locator("#offline")).to_be_visible()
     page.context.set_offline(False)
     expect(page.locator("#offline")).to_be_hidden()
+
+
+def test_the_story_and_the_game(server, browser):
+    context = browser.new_context(viewport={"width": 390, "height": 844}, permissions=[])
+    p = watch(context.new_page())
+    p.goto(server)
+    expect(p.get_by_role("heading", level=1)).to_be_in_viewport()
+    for part, says in ((0.1, "Hold it near the noise"), (0.9, "Next time, you hear them")):  # the phone stays while the steps change
+        p.evaluate("f => { const e = document.querySelector('.how'); scrollTo(0, e.offsetTop - 64 + f * (e.offsetHeight - innerHeight + 64)) }", part)
+        expect(p.locator(".device")).to_be_in_viewport()
+        expect(p.locator(".how li", has_text=says)).to_have_css("opacity", "1")
+    p.get_by_role("button", name="It was A").click()
+    expect(p.locator("#verdict")).to_have_text("Play the mystery noise first.")
+    for turn in ("Round 2 of 3", "Round 3 of 3", "of 3. Now imagine"):
+        expect(p.locator("#picks .yes, #picks .no")).to_have_count(0)
+        p.locator("#mystery").click()
+        p.get_by_role("button", name="Play B").click()
+        p.get_by_role("button", name="It was B").click()
+        expect(p.locator("#verdict")).to_contain_text(turn)
+        expect(p.locator("#picks .yes")).to_have_count(1)
+    p.locator("#mystery").click()
+    expect(p.locator("#verdict")).to_contain_text("Round 1 of 3")
+    p.emulate_media(reduced_motion="reduce")  # the same page, with nothing hidden and nothing pinned
+    assert p.evaluate("[...document.querySelectorAll('.lines p, .how li')].every(e => getComputedStyle(e).opacity === '1')")
+    assert p.evaluate("getComputedStyle(document.querySelector('.how .pin')).position") == "relative"
+    check(p, "home-still")
+    assert p.errors == []
+    context.close()

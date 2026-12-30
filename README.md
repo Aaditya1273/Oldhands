@@ -34,9 +34,9 @@ An experienced mechanic knows a machine by its sound. An apprentice hears the sa
 
 <table>
 <tr>
-<td width="33%"><img src="oldhands/static/art/ask.webp" alt="An apprentice alone at night holds a phone close to a noisy machine"></td>
+<td width="33%"><img src="docs/art/ask.webp" alt="An apprentice alone at night holds a phone close to a noisy machine"></td>
 <td width="33%"><img src="oldhands/static/art/teach.webp" alt="The old mechanic at home with tea, explaining something into a phone"></td>
-<td width="33%"><img src="oldhands/static/art/hear.webp" alt="The apprentice smiles as a ribbon of tape with a sound wave streams from the phone"></td>
+<td width="33%"><img src="docs/art/hear.webp" alt="The apprentice smiles as a ribbon of tape with a sound wave streams from the phone"></td>
 </tr>
 <tr>
 <td align="center"><b>1. You hear something new</b></td>
@@ -54,18 +54,18 @@ It never writes a diagnosis. It repeats a confirmed answer or shows none.
 
 ## The app
 
-Every screen here is the real Android app, running on an emulator with a test recording.
+The same screens on the site and in the Android app. These are pictures of the site at phone size, with test recordings.
 
 <table>
 <tr>
 <td width="25%"><img src="docs/screens/home.webp" alt="Home screen with the headline and the mechanic"></td>
-<td width="25%"><img src="docs/screens/setup.webp" alt="Set-up screen with five steps and one yellow button"></td>
-<td width="25%"><img src="docs/screens/recording.webp" alt="Recording screen with a red button counting down"></td>
+<td width="25%"><img src="docs/screens/library.webp" alt="Library screen with two test sounds marked ready"></td>
+<td width="25%"><img src="docs/screens/recording.webp" alt="Recording screen with a round red button counting down and a ring that follows the sound"></td>
 <td width="25%"><img src="docs/screens/result.webp" alt="Result screen: No match recorded, with an Ask my teacher button"></td>
 </tr>
 <tr>
 <td align="center"><b>Open it</b></td>
-<td align="center"><b>One next step</b></td>
+<td align="center"><b>See what it knows</b></td>
 <td align="center"><b>Record 10 seconds</b></td>
 <td align="center"><b>No match, no guess</b></td>
 </tr>
