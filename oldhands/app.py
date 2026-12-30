@@ -1,0 +1,236 @@
+"""Oldhands web app: every page and API route."""
+import contextlib
+import json
+import logging
+import os
+import sys
+import time
+import uuid
+from collections import defaultdict, deque
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool as bg
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from . import audio, auth, db, library, partners, worker
+from .gate import EVAL_SLOTS, SLOTS
+from .library import Refused
+
+HERE = Path(__file__).parent
+MAX_UPLOAD = 4 * 1024 * 1024  # 10 seconds at 256 kbit/s is about 0.3 MB; a minute of speech is under 2 MB
+TYPES = {"audio/webm": "webm", "audio/mp4": "mp4", "audio/ogg": "ogg", "audio/wav": "wav"}
+# Kept from MediaStreamTrack.getSettings(). Device ids are dropped: they identify a phone.
+SETTINGS = {"echoCancellation", "noiseSuppression", "autoGainControl", "sampleRate", "sampleSize",
+            "channelCount", "latency", "mimeType", "audioBitsPerSecond"}
+SECURE = os.environ.get("OLDHANDS_INSECURE") != "1"  # set to 1 only for plain-HTTP local development
+SANDBOX_COOKIE = "oldhands_sandbox"
+DEMO_SLOTS = {"fault": "A known problem", "normal": "A normal sound", "unknown": "A sound it does not know",
+              "again": "The same unknown sound, recorded again"}
+
+log = logging.getLogger("oldhands")
+log.setLevel(logging.INFO)
+if not log.handlers:
+    log.addHandler(logging.StreamHandler(sys.stdout))
+
+
+@contextlib.asynccontextmanager
+async def lifespan(_):
+    worker.kick()  # finish whatever was waiting when the Sprite stopped
+    yield
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+templates = Jinja2Templates(directory=HERE / "templates")
+
+
+# --- guards
+
+# ponytail: one shared counter per action, because the Sprite proxy's client address header is
+# not documented. A flood slows public pages for everyone, but cannot run up a bill.
+LIMITS = {"demo": (240, 60), "sandbox": (30, 60), "answer": (60, 60)}
+_hits: dict[str, deque] = defaultdict(deque)
+
+
+def limited(name: str):
+    def check():
+        most, window = LIMITS[name]
+        now, hits = time.monotonic(), _hits[name]
+        while hits and hits[0] < now - window:
+            hits.popleft()
+        if len(hits) >= most:
+            raise HTTPException(429, "Too many requests just now. Wait a minute and try again.")
+        hits.append(now)
+    return Depends(check)
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    start = time.perf_counter()
+    if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
+        response = JSONResponse({"error": "Request came from another site."}, status_code=403)
+    else:
+        try:
+            response = await call_next(request)
+        except Exception as e:
+            log.error(json.dumps({"event": "crash", "type": type(e).__name__, "route": _route(request)}))
+            response = _problem(request, "Something went wrong here. Your saved recordings are safe. Try again.", 500)
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; "
+        "form-action 'self'; frame-ancestors 'none'")
+    response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    if not request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-store"
+        # The route pattern, never the real path: no ids, names, addresses or tokens in the log.
+        log.info(json.dumps({"event": "request", "method": request.method, "route": _route(request),
+                             "status": response.status_code, "ms": round(1000 * (time.perf_counter() - start))}))
+    return response
+
+
+def _route(request: Request) -> str:
+    return getattr(request.scope.get("route"), "path", "unmatched")
+
+
+def _same_origin(request: Request) -> bool:
+    site = request.headers.get("sec-fetch-site")  # set by the browser; a page cannot forge it
+    if site:
+        return site == "same-origin"
+    origin = request.headers.get("origin")
+    return bool(origin) and urlsplit(origin).netloc == request.headers.get("host")
+
+
+async def _body(request: Request, limit: int) -> bytes:
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > limit:
+            raise HTTPException(413, "The recording is too large.")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+async def _form(request: Request) -> dict[str, str]:
+    """One-line text fields, trimmed. Transcripts may keep their line breaks."""
+    fields = parse_qs((await _body(request, 20_000)).decode("utf-8", "replace"))
+    return {k: v[0].strip()[:4000] if k == "transcript" else " ".join(v[0].split())[:80] for k, v in fields.items()}
+
+
+async def _recording(request: Request) -> tuple[bytes, str]:
+    ext = TYPES.get(request.headers.get("content-type", "").split(";")[0].strip().lower())
+    if not ext:
+        raise HTTPException(415, "This type of recording is not supported.")
+    body = await _body(request, MAX_UPLOAD)
+    if not body:
+        raise HTTPException(400, "The recording is empty.")
+    return body, ext
+
+
+def _settings(text: str) -> dict:
+    try:
+        return {k: v for k, v in json.loads(text[:4000]).items()
+                if k in SETTINGS and isinstance(v, (bool, int, float, str)) and len(str(v)) <= 80}
+    except (ValueError, AttributeError):
+        raise HTTPException(400, "Bad microphone settings.") from None
+
+
+def _signed_in(request: Request) -> bool:
+    return auth.valid_session(request.cookies.get(auth.COOKIE))
+
+
+def _require_owner(request: Request) -> None:
+    if not _signed_in(request):
+        raise HTTPException(401, "Please sign in again.")
+
+
+OWNER = [Depends(_require_owner)]
+
+
+def _problem(request: Request, message: str, status: int):
+    if "text/html" in request.headers.get("accept", "") and not request.url.path.startswith("/api/"):
+        return page(request, "error.html", status_code=status, message=message)
+    return JSONResponse({"error": message}, status_code=status)
+
+
+@app.exception_handler(404)
+@app.exception_handler(405)
+@app.exception_handler(HTTPException)
+async def http_error(request: Request, exc):
+    if exc.status_code == 401 and request.method == "GET" and not request.url.path.startswith("/api/"):
+        return RedirectResponse("/login", 303)
+    message = "There is nothing here." if exc.detail == "Not Found" else exc.detail
+    return _problem(request, message, exc.status_code)
+
+
+@app.exception_handler(Refused)
+async def refused(request: Request, exc: Refused):
+    return _problem(request, str(exc), 409)
+
+
+@app.exception_handler(audio.AudioError)
+async def bad_audio(request: Request, exc: audio.AudioError):
+    return _problem(request, str(exc), 422)
+
+
+def page(request: Request, name: str, status_code=200, **values) -> HTMLResponse:
+    values.setdefault("owner", _signed_in(request))
+    return templates.TemplateResponse(request, name, values, status_code=status_code)
+
+
+def _day(stamp: str) -> str:
+    return time.strftime("%-d %B %Y", time.strptime(stamp[:10], "%Y-%m-%d")) if stamp else ""
+
+
+def _mic(settings: str) -> str:
+    s = json.loads(settings or "{}")
+    word = {False: "off", True: "ON"}
+    names = {"echoCancellation": "echo cancellation", "noiseSuppression": "noise suppression", "autoGainControl": "auto gain"}
+    text = "Microphone: " + ", ".join(f"{n} {word.get(s.get(k), 'not reported')}" for k, n in names.items()) + "."
+    if any(s.get(k) is not False for k in names):
+        text += " This phone did not confirm that all processing is off, so the sound may be altered."
+    return text
+
+
+templates.env.filters |= {"day": _day, "mic": _mic, "loads": json.loads}
+
+
+# --- health and sign-in
+
+@app.get("/health")
+def health():
+    with db.connect() as con:
+        con.execute("SELECT 1")
+    return {"ok": True}
+
+
+@app.get("/login")
+def login_page(request: Request):
+    return page(request, "login.html", error="")
+
+
+@app.post("/login")
+async def login(request: Request):
+    form = parse_qs((await _body(request, 2000)).decode("utf-8", "replace"))
+    if await bg(auth.locked):
+        return page(request, "login.html", 429, error="Too many wrong passcodes. Wait 15 minutes and try again.")
+    if not await bg(auth.check_passcode, form.get("passcode", [""])[0]):
+        await bg(auth.record_failure)
+        return page(request, "login.html", 401, error="That passcode is not right.")
+    response = RedirectResponse("/ask", 303)
+    response.set_cookie(auth.COOKIE, await bg(auth.new_session), max_age=auth.SESSION_S,
+                        httponly=True, secure=SECURE, samesite="strict")
+    return response
+
+
+@app.post("/logout")
+def logout(request: Request):
+    auth.end_session(request.cookies.get(auth.COOKIE))
+    response = RedirectResponse("/", 303)
+    response.delete_cookie(auth.COOKIE)
+    return response
