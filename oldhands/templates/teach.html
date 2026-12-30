@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% import "_macros.html" as m %}
+{% block title %}Teach | Oldhands{% endblock %}
+{% block main %}
+<h1>Teach a sound</h1>
+{% if machines %}
+<p>You will record the machine four times, then your teacher explains it once.</p>
+<form method="post" action="/teach">
+  <label for="machine">Machine</label>
+  <select id="machine" name="machine">{% for x in machines %}<option value="{{ x.id }}">{{ x.name }}</option>{% endfor %}</select>
+  <label for="title">Name of the sound</label>
+  <input id="title" name="title" maxlength="80" required autocomplete="off" list="titles" placeholder="Example: brake rub">
+  <datalist id="titles">{% for t in titles %}<option value="{{ t }}">{% endfor %}</datalist>
+  {{ m.kind_choice("") }}
+  <button class="big" type="submit">Start recording</button>
+</form>
+{% else %}<p>First <a href="/ask">add the machine</a> you work on.</p>{% endif %}
+{% endblock %}
