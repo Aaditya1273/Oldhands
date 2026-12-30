@@ -91,3 +91,18 @@ def call(name: str, method: str, path: str, body: bytes | dict | None = None, co
             raise PartnerError(problem)
         time.sleep(pause)
     raise AssertionError("unreachable")
+
+
+# --- Deepgram: speech to text
+
+def transcribe(audio: bytes) -> str:
+    # language=multi lets one answer mix English with Hindi and other languages.
+    _, out = call("deepgram", "POST", "/v1/listen?model=nova-3&language=multi&smart_format=true", audio,
+                  "audio/mp4", timeout=60)
+    try:
+        text = json.loads(out)["results"]["channels"][0]["alternatives"][0]["transcript"].strip()
+    except (ValueError, LookupError, AttributeError) as e:
+        raise PartnerError("Deepgram sent an answer that could not be read.") from e
+    if not text:
+        raise PartnerError("Deepgram heard no words. Type what was said instead.")
+    return text
