@@ -48,3 +48,6 @@ if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
   const hero = document.querySelector(".hero");
   hero.addEventListener("pointermove", (e) => hero.style.setProperty("--mx", (e.clientX / innerWidth - 0.5).toFixed(3)));
 }
+
+// Once the first screen is complete, fetch the lower pictures too, so a quick scroll on a slow line finds them ready.
+addEventListener("load", () => { for (const img of document.querySelectorAll("img[loading=lazy]")) img.loading = "eager"; });
