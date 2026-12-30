@@ -131,6 +131,16 @@ One practice run with household objects, not a machine, on Dec 30:
 
 That is one right match and one right refusal. It shows the loop working and says nothing about accuracy.
 
+**A simulation, not an accuracy result.** We took 32 real machine noises from the public ESC-50 set and simulated playing each one from a second phone, with a small speaker, room echo, background noise and a different starting point each time. The real sound model learned each noise from 4 recordings and was asked about a fifth.
+
+| Simulated question | Result |
+|---|---|
+| Learned, then recognised | 30 of 32. An earlier run with different random conditions gave 27 of 32 |
+| Matched a different kind of machine | 0 of 896 pairs |
+| Matched another machine of the same kind | 4 of 96 pairs |
+
+Every score is in [`docs/two_phones.txt`](docs/two_phones.txt). To run it again: `uv run python scripts/two_phones.py`
+
 The method was fixed before any recording was made:
 
 - **Go or no-go check:** 23 recordings of one machine: 18 of three known states and 5 sounds it was not taught. It passes only if one limit gives at least 5 of 6 known sounds right, 0 of 4 faults called normal, and at least 4 of 5 unknown sounds rejected.
@@ -162,7 +172,7 @@ Hack-mas has not published judging criteria that we could find. This table cover
 | Can be restored from Box | Tested with the stand-in gateway only | `oldhands/backup.py` | `uv run pytest -q -k restore` |
 | Accuracy | **Not measured yet** | [/eval](https://oldhands-caq7z.sprites.app/eval) | `uv run python -m oldhands.evaluate table` |
 
-All test sounds are made by code. They show that the software works, not that it recognises real machines.
+The sounds in the automated tests are made by code. They show that the software works, not that it recognises real machines.
 
 ## Set up
 
@@ -196,10 +206,11 @@ Build the Android app with `./gradlew assembleRelease` inside [`android/`](andro
 
 ## Limitations
 
-- No real machine has been tested yet. So far there is only the practice run above.
+- No real machine has been tested yet. So far there is only the practice run and the simulation above.
 - The Android app has not been tried on a real phone.
 - Phones may process sound even when asked not to. The app shows what the phone reported.
 - Room noise, distance and a different phone can change the result.
+- Two machines of the same kind can sound alike. In the simulation, 4 of 96 such pairs matched.
 - The planned test is small, so results are shown as counts.
 - Box connectors do not allow deletion. After a delete, the app lists the Box files that the owner must remove by hand.
 - Rate limits and the sign-in lock are shared by all visitors, so someone could slow the public pages or block new sign-ins for 15 minutes.
@@ -210,4 +221,4 @@ A teacher's voice is public only if they allow it. On the one-time link they cho
 
 ## Credits
 
-Sound model: [LAION CLAP](https://huggingface.co/laion/clap-htsat-unfused) (Apache-2.0), using the [ONNX conversion by Xenova](https://huggingface.co/Xenova/clap-htsat-unfused). Typeface: Barlow (SIL Open Font License). The logo and pictures were made with Codex image generation. They are illustrations and do not show a real teacher.
+Simulation sounds: [ESC-50](https://github.com/karolpiczak/ESC-50) by Karol J. Piczak (CC BY-NC). They are downloaded when the simulation runs and are not included here. Sound model: [LAION CLAP](https://huggingface.co/laion/clap-htsat-unfused) (Apache-2.0), using the [ONNX conversion by Xenova](https://huggingface.co/Xenova/clap-htsat-unfused). Typeface: Barlow (SIL Open Font License). The logo and pictures were made with Codex image generation. They are illustrations and do not show a real teacher.

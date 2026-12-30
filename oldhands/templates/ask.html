@@ -15,7 +15,7 @@
 {% endif %}
 <form method="post" action="/machines">
   <label for="name">Machine name</label>
-  <input id="name" name="name" maxlength="60" required autocomplete="off" placeholder="Example: blue bicycle">
+  <input id="name" name="name" maxlength="60" required autocomplete="off" placeholder="Example: table fan">
   <button type="submit" {% if not chosen %}class="big"{% endif %}>Add machine</button>
 </form>
 {% if chosen %}</details>{% endif %}

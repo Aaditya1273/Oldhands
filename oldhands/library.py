@@ -17,8 +17,8 @@ from .gate import STATES
 CLIPS_NEEDED = 4
 LINK_S = 48 * 3600
 PROVISIONAL_LIMIT = 0.90  # used only until evaluate.py freezes a limit measured on real recordings
-GATE_TITLES = {"normal": ("Normal", "normal"), "brake_rub": ("Brake rub", "problem"),
-               "card_spokes": ("Card in spokes", "problem")}
+GATE_TITLES = {"normal": ("Normal", "normal"), "problem_a": ("Problem A", "problem"),
+               "problem_b": ("Problem B", "problem")}
 _model = threading.Lock()  # one embedding at a time keeps memory use flat
 
 
@@ -288,7 +288,7 @@ def confirm(lesson_id: str, title: str, kind: str, expert: str, transcript: str)
     return reason
 
 
-def import_gate(machine_name="Bicycle") -> int:
+def import_gate(machine_name="Sound check machine") -> int:
     """Start the library from the gate's own library clips, one lesson for each state."""
     clips = [c for c in db.current_clips() if c["role"] == "library"]
     if len(clips) < len(STATES) * CLIPS_NEEDED:
