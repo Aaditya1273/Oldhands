@@ -234,3 +234,64 @@ def logout(request: Request):
     response = RedirectResponse("/", 303)
     response.delete_cookie(auth.COOKIE)
     return response
+
+
+# --- the public demo
+
+@app.get("/")
+def home(request: Request):
+    ready = {r["slot"] for r in db.rows("SELECT slot FROM demo_samples")}
+    return page(request, "home.html", samples={k: v for k, v in DEMO_SLOTS.items() if k in ready and k != "again"},
+                sandbox={"unknown", "again"} <= ready)
+
+
+def _result(request: Request, result: dict, **more):
+    lesson = library.get_lesson(result["lesson_id"]) if result["lesson_id"] else None
+    return page(request, "_result.html", r=result, lesson=lesson, **more)
+
+
+@app.get("/demo/{slot}", dependencies=[limited("demo")])
+def demo_result(slot: str, request: Request):
+    if slot not in DEMO_SLOTS or not library.sample(slot):
+        raise HTTPException(404, "This sample is not published yet.")
+    typed = library.sandbox_answer(request.cookies.get(SANDBOX_COOKIE)) if slot == "again" else ""
+    result = library.demo_match(slot, typed)
+    return _result(request, result, demo=True, typed=typed, slot=slot)
+
+
+@app.get("/demo/{slot}/audio", dependencies=[limited("demo")])
+def demo_audio(slot: str):
+    clip = library.sample(slot) if slot in DEMO_SLOTS else None
+    if not clip:
+        raise HTTPException(404, "This sample is not published yet.")
+    return FileResponse(db.wav_path(clip["id"]), media_type="audio/wav")
+
+
+@app.post("/demo/teach", dependencies=[limited("sandbox")])
+async def demo_teach(request: Request):
+    form = await _form(request)
+    if not form.get("answer"):
+        raise HTTPException(400, "Type what the sound is first.")
+    token = await bg(library.sandbox_teach, form["answer"])
+    response = JSONResponse({"ok": True})
+    response.set_cookie(SANDBOX_COOKIE, token, max_age=library.SANDBOX_S, httponly=True, secure=SECURE, samesite="strict")
+    return response
+
+
+@app.get("/voice/{voice_id}")
+def voice(voice_id: uuid.UUID, request: Request):
+    lesson = db.one("SELECT voice_public, status FROM lessons WHERE voice_id = ?", str(voice_id))
+    public = lesson and lesson["voice_public"] and lesson["status"] == "live"
+    path = db.voice_path(str(voice_id))
+    if not (public or _signed_in(request)) or not path.is_file():
+        raise HTTPException(404, "There is no such recording.")
+    return FileResponse(path, media_type="audio/mp4")
+
+
+@app.get("/eval")
+def evaluation(request: Request):
+    try:
+        summary = json.loads((db.DATA / "eval.json").read_text())
+    except (OSError, ValueError):
+        summary = None
+    return page(request, "eval.html", s=summary)
