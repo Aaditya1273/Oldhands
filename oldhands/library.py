@@ -341,3 +341,45 @@ def delete(clips: list, lesson=None) -> None:
 
 def delete_lesson(lesson_id: str) -> None:
     delete(db.rows("SELECT * FROM clips WHERE lesson_id = ?", lesson_id), get_lesson(lesson_id))
+
+
+# --- the judges' sandbox. It keeps one typed line for an hour and never touches a lesson.
+
+SANDBOX_S = 3600
+
+
+def _purge_sandbox(con) -> None:
+    con.execute("DELETE FROM sandbox WHERE expires_at < ?", (int(time.time()),))
+
+
+def sandbox_teach(answer: str) -> str:
+    token = secrets.token_urlsafe(32)
+    with db.connect() as con:
+        _purge_sandbox(con)
+        if con.execute("SELECT count(*) FROM sandbox").fetchone()[0] >= 500:
+            raise Refused("The sandbox is busy. Try again in a few minutes.")
+        con.execute("INSERT INTO sandbox VALUES (?, ?, ?)", (_hash(token), answer, int(time.time()) + SANDBOX_S))
+    return token
+
+
+def sandbox_answer(token: str | None) -> str:
+    with db.connect() as con:
+        _purge_sandbox(con)
+        row = con.execute("SELECT answer FROM sandbox WHERE token_hash = ?", (_hash(token or ""),)).fetchone()
+    return row["answer"] if row else ""
+
+
+def sample(slot: str):
+    return db.one("SELECT c.* FROM demo_samples d JOIN clips c ON c.id = d.clip_id WHERE d.slot = ?", slot)
+
+
+def demo_match(slot: str, sandbox_text: str = "") -> dict:
+    """The real matcher on a published sample. With a sandbox answer, the taught sample competes too."""
+    clip = sample(slot)
+    result = match(clip["machine_id"], _vec(clip))
+    taught = sample("unknown")
+    if slot == "again" and sandbox_text and taught:
+        score = float(_vec(taught) @ _vec(clip))
+        if score > result["limit"] and score > result["score"]:
+            return {**result, "found": "sandbox", "lesson_id": "", "score": round(score, 4), "engine": "this Sprite"}
+    return result
