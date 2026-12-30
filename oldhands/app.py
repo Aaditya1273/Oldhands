@@ -211,7 +211,7 @@ def health():
 
 @app.get("/login")
 def login_page(request: Request):
-    return page(request, "login.html", error="")
+    return page(request, "login.html", error="", here="login")
 
 
 @app.post("/login")
@@ -240,9 +240,10 @@ def logout(request: Request):
 
 @app.get("/")
 def home(request: Request):
-    ready = {r["slot"] for r in db.rows("SELECT slot FROM demo_samples")}
-    return page(request, "home.html", samples={k: v for k, v in DEMO_SLOTS.items() if k in ready and k != "again"},
-                sandbox={"unknown", "again"} <= ready)
+    ready = {r["slot"]: r["name"] for r in db.rows("SELECT d.slot, m.name FROM demo_samples d JOIN clips c ON c.id = d.clip_id"
+                                                   " JOIN machines m ON m.id = c.machine_id")}
+    return page(request, "home.html", here="home", machine=", ".join(sorted(set(ready.values()))), samples={k: v for k, v in DEMO_SLOTS.items() if k in ready and k != "again"},
+                sandbox={"unknown", "again"} <= set(ready))
 
 
 def _result(request: Request, result: dict, **more):
@@ -294,7 +295,7 @@ def evaluation(request: Request):
         summary = json.loads((db.DATA / "eval.json").read_text())
     except (OSError, ValueError):
         summary = None
-    return page(request, "eval.html", s=summary)
+    return page(request, "eval.html", s=summary, here="eval")
 
 
 # --- the teacher's one-time link. The token stays in the URL fragment, which browsers never send,

@@ -2,6 +2,10 @@ import { Recorder } from "./recorder.js";
 import { wire } from "./player.js";
 
 const $ = (id) => document.getElementById(id);
+// The Android app has no Web Share, so it lends the page Android's own share sheet.
+const share = navigator.share ? (d) => navigator.share(d) : window.OldhandsApp && (async (d) => window.OldhandsApp.share(`${d.text} ${d.url}`));
+if (window.OldhandsApp) document.documentElement.classList.add("in-app");
+
 const online = () => { $("offline").hidden = navigator.onLine; };
 addEventListener("online", online);
 addEventListener("offline", online);
@@ -43,11 +47,11 @@ form?.addEventListener("submit", async (e) => {
   form.hidden = true;
   $("link-out").hidden = false;
   $("link").value = new URL(body.path, location.href);
-  $("share").hidden = !navigator.share;
+  $("share").hidden = !share;
   $("link").focus();
   $("link").select();
 });
-$("share")?.addEventListener("click", () => navigator.share({ text: "Do you know this sound? Tap to listen and answer.", url: $("link").value }).catch(() => {}));
+$("share")?.addEventListener("click", () => share({ text: "Do you know this sound? Tap to listen and answer.", url: $("link").value }).catch(() => {}));
 $("copy")?.addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("link").value); $("link-status").textContent = "Copied"; } catch { $("link").select(); $("link-status").textContent = "Press and hold the link to copy it."; }
 });

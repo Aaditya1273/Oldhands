@@ -1,25 +1,29 @@
 {% extends "base.html" %}
 {% block title %}Oldhands: hear what your teacher said{% endblock %}
-{% block width %}wide{% endblock %}
+{% block width %}full{% endblock %}
 {% block main %}
-<div class="home">
+<section class="hero">
+  <img src="/static/art/hero.webp" width="1536" height="1024" alt="Illustration: an old mechanic leans over a belt-driven machine with one hand cupped behind his ear, listening." fetchpriority="high">
+  <div>
+    <h1>The machine makes a noise. Your teacher's voice answers.</h1>
+    <p>Oldhands remembers what your teacher said the last time a machine made that sound, and plays it back in their own voice. If it has never heard the sound, it says so and helps you ask.</p>
+    <div class="row">{% if samples %}<a class="button lamp" href="#demo">Hear it work</a>{% else %}<a class="button lamp" href="#how">See how it works</a>{% endif %}
+      <a class="button get-app" href="#app">Get the app</a></div>
+  </div>
+</section>
+
+{% if samples %}<div class="home" id="demo">
   <section>
-    <h1>When a machine makes a noise you don't know, hear what your teacher said the last time.</h1>
-    <p>Oldhands listens for 10 seconds, finds the same sound in recordings your teacher explained, and plays their real voice. If it has not heard the sound, it says so and helps you ask.</p>
-    {% if samples %}
     <h2>Try a real recording</h2>
     <div class="samples">
       {% for slot, label in samples.items() %}<button type="button" class="big sample" data-slot="{{ slot }}">{{ label }}</button>{% endfor %}
     </div>
-    <p class="small">Sample recordings of a bicycle, published with permission. No microphone or sign-in needed.</p>
-    {% else %}
-    <p class="note">The sample recordings are not published yet. They will be real recordings of a bicycle and a real mechanic's answers, not computer-made ones.</p>
-    {% endif %}
+    <p class="small">Real recordings of this machine: {{ machine }}. Published with permission. No microphone or sign-in needed.</p>
   </section>
   <section class="stage" aria-labelledby="stage-title">
-    <h2 id="stage-title" {% if not samples %}hidden{% endif %}>Press a sound to begin</h2>
+    <h2 id="stage-title">Press a sound to begin</h2>
     <progress class="meter" id="listening" max="1" value="0" aria-label="Playing the sample" hidden></progress>
-    <p id="stage-status" role="status">{% if samples %}You will hear the machine for five seconds, then the answer.{% endif %}</p>
+    <p id="stage-status" role="status">You will hear the machine for five seconds, then the answer.</p>
     <p id="stage-error" class="error" role="alert" hidden></p>
     <div id="result"></div>
     {% if sandbox %}
@@ -38,6 +42,44 @@
     </div>
     {% endif %}
   </section>
-</div>
+</div>{% endif %}
+
+<section class="band" id="how">
+  <h2>Teach it once. Hear it every time.</h2>
+  <ol class="story">
+    <li><img src="/static/art/ask.webp" width="800" height="800" loading="lazy" alt="Illustration: an apprentice alone at night holds a phone close to a noisy machine.">
+      <h3>1. You hear something new</h3>
+      <p>Record 10 seconds. If nothing it knows is close enough, Oldhands says "No match recorded" and names nothing.</p></li>
+    <li><img src="/static/art/teach.webp" width="800" height="800" loading="lazy" alt="Illustration: the old mechanic at home with tea, explaining something into a phone.">
+      <h3>2. Your teacher answers once</h3>
+      <p>Send a link that works one time. They listen to the sound and reply by voice. They need no app and no login.</p></li>
+    <li><img src="/static/art/hear.webp" width="800" height="800" loading="lazy" alt="Illustration: the apprentice smiles as a ribbon of tape with a sound wave streams from the phone.">
+      <h3>3. Next time, it knows</h3>
+      <p>The same sound brings back their real voice, with their name, the date and the words written down.</p></li>
+  </ol>
+  {% if not samples %}<p class="note" id="demo">You can try it here soon. The sample recordings are not published yet. They will be real recordings of a machine and a real person's answers, not computer-made ones.</p>{% endif %}
+</section>
+
+<section class="band rules">
+  <h2>It would rather say nothing than guess</h2>
+  <dl>
+    <div><dt>No match means no answer</dt><dd>Oldhands never writes a diagnosis. It repeats an answer your teacher gave, or shows none.</dd></div>
+    <div><dt>Normal is not a promise</dt><dd>When a sound is closest to a normal one, it also tells you that this does not mean the machine is safe.</dd></div>
+    <div><dt>New lessons are tested first</dt><dd>If a new recording would confuse the sounds it already knows, it holds the lesson back and says why.</dd></div>
+  </dl>
+</section>
+
+<section class="band get-app" id="app">
+  <div class="app">
+    <div>
+      <h2>Keep it in your pocket</h2>
+      <p>Oldhands for Android. Press and hold the icon, choose "Record a sound" and start listening.</p>
+      <p><a class="button lamp" href="https://github.com/Aaditya1273/Oldhands/releases/latest/download/oldhands.apk">Download for Android</a></p>
+      <p class="small">It is a direct download, not from the Play Store, so your phone will ask you to allow it. On iPhone, open this page in Safari, tap Share, then Add to Home Screen.</p>
+    </div>
+    <img src="/static/art/phone.webp" width="540" height="1200" loading="lazy" alt="The Oldhands app on a phone.">
+  </div>
+</section>
 {% endblock %}
-{% block footer %}<footer><p class="small"><a href="/eval">How accurate is it?</a> &nbsp; {% if owner %}<a href="/ask">Open your workshop</a>{% else %}<a href="/login">Owner sign-in</a>{% endif %}</p></footer>{% endblock %}
+{% block footer %}<footer><p class="small"><a href="/eval">How accurate is it?</a> &nbsp; <a href="https://github.com/Aaditya1273/Oldhands">Source code</a> &nbsp; {% if owner %}<a href="/ask">Open your workshop</a>{% else %}<a href="/login">Owner sign-in</a>{% endif %}</p>
+<p class="small">The pictures are illustrations made with Codex. They do not show a real teacher.</p></footer>{% endblock %}
