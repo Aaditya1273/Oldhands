@@ -231,7 +231,7 @@ def test_a_judge_can_try_everything_without_login_or_microphone(server, api, bro
     expect(p.get_by_text("not published yet")).to_be_visible()
     check(p, "home-empty")
     for path in p.evaluate("""async () => { const m = await (await fetch(document.querySelector('[rel=manifest]').href)).json();
-            return [...m.icons.map(i => '/static/' + i.src), ...[...document.images].map(i => i.getAttribute('src'))] }""") + ["/static/art/share.jpg"]:
+            return [...m.icons.map(i => '/static/' + i.src), ...[...document.images].map(i => i.getAttribute('src')), ...[...document.querySelectorAll('source')].map(i => i.getAttribute('srcset'))] }""") + ["/static/art/share.jpg"]:
         assert p.request.get(server + path).ok, path
     for slot, name, take in (("fault", "scrape", 50), ("normal", "hum", 50), ("unknown", "whistle", 50), ("again", "whistle", 51)):
         api.clip(name, take, demo=slot)
