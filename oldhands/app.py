@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool as bg
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -44,7 +45,8 @@ async def lifespan(_):
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
-app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+# Compressed only here: recordings are served in ranges, which must stay as they are.
+app.mount("/static", GZipMiddleware(StaticFiles(directory=HERE / "static"), minimum_size=1000), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
 
 
@@ -86,7 +88,9 @@ async def guard(request: Request, call_next):
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Strict-Transport-Security"] = "max-age=31536000"
     response.headers["X-Content-Type-Options"] = "nosniff"
-    if not request.url.path.startswith("/static/"):
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "max-age=600"
+    else:
         response.headers["Cache-Control"] = "no-store"
         # The route pattern, never the real path: no ids, names, addresses or tokens in the log.
         log.info(json.dumps({"event": "request", "method": request.method, "route": _route(request),

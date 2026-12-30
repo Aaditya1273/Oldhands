@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Oldhands: hear what your teacher said{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/home.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/home.css"><link rel="modulepreload" href="/static/recorder.js"><link rel="modulepreload" href="/static/player.js">{% endblock %}
 {% block width %}full{% endblock %}
 {% block main %}
 {# Each scene is a tall section with one screen that stays still. scroll.js writes how far through it you are into --p. #}
 <section class="scene hero" data-scene data-out="0">
   <div class="pin">
     <div class="art" role="img" aria-label="Illustration: an old mechanic leans over a belt-driven machine with one hand cupped behind his ear, listening.">
-      <img class="wall" src="/static/art/wall.webp" width="1536" height="1024" alt="">
+      <picture><source srcset="/static/art/wall.avif" type="image/avif"><img class="wall" src="/static/art/wall.webp" width="1536" height="1024" alt=""></picture>
       <span class="rings"><i></i><i></i><i></i></span>
-      <img class="man" src="/static/art/man.webp" width="1536" height="1024" alt="" fetchpriority="high">
+      <picture><source srcset="/static/art/man.avif" type="image/avif"><img class="man" src="/static/art/man.webp" width="1536" height="1024" alt="" fetchpriority="high"></picture>
     </div>
     <div class="copy">
       <h1>The machine makes a noise. Your teacher's voice answers.</h1>
@@ -55,7 +55,7 @@
 
 <section class="scene night" data-scene data-steps="4" data-step="0">
   <div class="pin">
-    <img src="/static/art/night.webp" width="1536" height="1024" alt="Illustration: an apprentice alone in a dark workshop, worried, beside a machine making a harsh noise." loading="lazy">
+    <picture><source srcset="/static/art/night.avif" type="image/avif"><img src="/static/art/night.webp" width="1536" height="1024" alt="Illustration: an apprentice alone in a dark workshop, worried, beside a machine making a harsh noise." loading="lazy"></picture>
     <h2 class="unseen">Why Oldhands exists</h2>
     <div class="lines">
       <p>It's late. The machine starts making a strange noise.</p>
@@ -113,7 +113,7 @@
   <article class="card c1"><h3>It never guesses</h3><p>If no recording is close enough, you see "No match". You never see a made-up reason or a maybe.</p><div class="pic gap" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></article>
   <article class="card c2"><h3>Normal is not the same as safe</h3><p>When a machine sounds like its normal self, Oldhands still tells you that this is no promise.</p><div class="pic level" aria-hidden="true"><i></i></div></article>
   <article class="card c3"><h3>It tests itself before it learns</h3><p>If a new lesson would confuse the noises it already knows, it keeps that lesson on hold and tells you why.</p><div class="pic odd" aria-hidden="true"><i></i><i></i><i></i><i></i></div></article>
-  <article class="card c4"><h3>Their voice, their choice</h3><p>Your teacher decides if anyone else may hear their answer. You can delete it from the app at any time.</p><img src="/static/art/teach.webp" width="800" height="800" loading="lazy" alt="Illustration: the old mechanic at home with tea, explaining something into a phone."></article>
+  <article class="card c4"><h3>Their voice, their choice</h3><p>Your teacher decides if anyone else may hear their answer. You can delete it from the app at any time.</p><picture><source srcset="/static/art/teach.avif" type="image/avif"><img src="/static/art/teach.webp" width="800" height="800" loading="lazy" alt="Illustration: the old mechanic at home with tea, explaining something into a phone."></picture></article>
 </section>
 
 <section class="scene who" data-scene data-steps="3" data-step="0">
@@ -152,7 +152,7 @@
 
 <section class="scene last" id="app" data-scene>
   <div class="pin">
-    <img src="/static/art/end.webp" width="1536" height="1024" loading="lazy" alt="Illustration: the mechanic's stool stands empty and the apron hangs on its hook. A phone on the stool sends out a long ribbon of tape with a sound wave.">
+    <picture><source srcset="/static/art/end.avif" type="image/avif"><img src="/static/art/end.webp" width="1536" height="1024" loading="lazy" alt="Illustration: the mechanic's stool stands empty and the apron hangs on its hook. A phone on the stool sends out a long ribbon of tape with a sound wave."></picture>
     <div class="copy">
       <h2>Old hands retire. What they know can stay.</h2>
       <div class="get-app"><a class="button lamp" href="https://github.com/Aaditya1273/Oldhands/releases/latest/download/oldhands.apk">Download for Android</a>
