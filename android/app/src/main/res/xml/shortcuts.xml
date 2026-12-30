@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="ask" android:icon="@drawable/hand" android:shortcutShortLabel="@string/ask">
+        <intent android:action="app.oldhands.ASK" android:targetPackage="app.oldhands" android:targetClass="app.oldhands.MainActivity" />
+    </shortcut>
+</shortcuts>
