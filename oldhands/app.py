@@ -295,3 +295,41 @@ def evaluation(request: Request):
     except (OSError, ValueError):
         summary = None
     return page(request, "eval.html", s=summary)
+
+
+# --- the teacher's one-time link. The token stays in the URL fragment, which browsers never send,
+# so it cannot appear in any server or proxy log. The page's script sends it as a header.
+
+@app.get("/answer")
+def answer_page(request: Request):
+    return page(request, "answer.html", owner=False)
+
+
+def _link(request: Request):
+    lesson = library.open_link(request.headers.get("x-link-token", ""))
+    if not lesson:
+        raise HTTPException(410, "This link has expired or was already used. Ask for a new one.")
+    return lesson
+
+
+@app.get("/api/answer", dependencies=[limited("answer")])
+def answer_info(request: Request):
+    lesson = _link(request)
+    return {"machine": lesson["machine"], "expert": lesson["expert"]}
+
+
+@app.get("/api/answer/audio", dependencies=[limited("answer")])
+def answer_audio(request: Request):
+    clip = library.lesson_clips(_link(request)["id"])[0]
+    return FileResponse(db.wav_path(clip["id"]), media_type="audio/wav")
+
+
+@app.put("/api/answer/{voice_id}", dependencies=[limited("answer")])
+async def put_answer(voice_id: uuid.UUID, kind: str, request: Request, public: bool = False):
+    if kind not in ("normal", "problem"):
+        raise HTTPException(400, "Choose Normal or Problem.")
+    token = request.headers.get("x-link-token", "")
+    body, ext = await _recording(request)
+    await bg(library.answer_link, token, str(voice_id), ext, body, kind, public)
+    worker.kick()
+    return {"next": ""}
