@@ -40,7 +40,13 @@ def to_wav(src: Path, dst: Path) -> None:
     """Convert to exactly 10 seconds of 48 kHz mono 16-bit WAV."""
     tmp = dst.with_suffix(".tmp.wav")
     try:
-        _ffmpeg(src, *_wav_args(SECONDS, tmp))
+        # Cut here, not with ffmpeg: versions differ by a few milliseconds on Opus.
+        _ffmpeg(src, *_wav_args(SECONDS + 1, tmp))
+        with wave.open(str(tmp)) as w:
+            pcm = w.readframes(SECONDS * RATE)
+        with wave.open(str(tmp), "wb") as w:
+            w.setparams((1, 2, RATE, 0, "NONE", ""))
+            w.writeframes(pcm)
         x = _read(tmp)
         if len(x) < MIN_SECONDS * RATE:
             raise AudioError(f"The recording is only {len(x) / RATE:.1f} seconds long. It needs 10.")
