@@ -97,6 +97,13 @@ def test_other_machines_are_not_searched(owner, tmp_path, machine):
     assert "No match recorded" in ask(owner, tmp_path, other, "scrape")[1]
 
 
+def test_pages_start_with_the_machine_that_has_sounds(owner, tmp_path, machine):
+    other = int(owner.post("/machines", content="name=Other", headers=SAME).headers["location"].split("=")[1])
+    teach(owner, tmp_path, other, "hum", "Normal", "normal")
+    assert "What is the Other doing?" in owner.get("/ask").text
+    assert f"machine={other}&" in owner.get("/demo-setup").text.replace("&amp;", "&")
+
+
 def test_score_equal_to_the_limit_is_not_a_match(owner, tmp_path, machine, monkeypatch):
     lesson = teach(owner, tmp_path, machine, "scrape", "Brake")
     v = library._vec(library.lesson_clips(lesson)[0])
@@ -205,7 +212,7 @@ def test_partner_outage_loses_nothing_and_a_retry_finishes(owner, tmp_path, mach
     lesson = teach(owner, tmp_path, machine, "scrape", "Brake")
     worker.run_once()
     assert "Test words" in ask(owner, tmp_path, machine, "scrape")[1]  # still answers, searched on the Sprite
-    assert "answered with an error (503)" in owner.get("/library").text
+    assert "answered with an error (503)" in owner.get("/setup").text
     gateway.down = set()
     worker.run_once()  # creates the Pinecone index
     worker.run_once()
@@ -434,6 +441,13 @@ def fill(tmp_path, slots, take):
         web._convert(db.get_clip(cid))
 
 
+def page_with_big_button(owner):
+    """The part of the set-up page that holds the current step."""
+    text = owner.get("/setup").text
+    assert text.count('aria-current="step"') == 1
+    return text.split('aria-current="step"')[1].split("</li>")[0]
+
+
 def test_limit_is_frozen_once_and_later_clips_are_scored(owner, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(evaluate.embed, "embed", lambda x: evaluate.baseline(x))
     monkeypatch.setattr(evaluate, "RESULTS", tmp_path / "results")
@@ -465,7 +479,9 @@ def test_limit_is_frozen_once_and_later_clips_are_scored(owner, tmp_path, monkey
     page = owner.get("/eval").text
     assert "12 of 12" in page and "Median time" in page
 
+    assert '<h2>2. Put the recordings' in page_with_big_button(owner)
     mid = library.import_gate()
+    assert "<h2>3. Get the teacher" in page_with_big_button(owner)
     clip = db.one("SELECT id FROM clips")["id"]
     assert owner.post(f"/clips/{clip}/delete", headers=SAME).status_code == 409 and db.get_clip(clip)
     assert library.import_gate() == mid and db.one("SELECT count(*) FROM lessons")[0] == 3

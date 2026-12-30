@@ -2,6 +2,7 @@
 {% block title %}Demo samples | Oldhands{% endblock %}
 {% block main %}
 <h1>Public demo samples</h1>
+<p><a href="/setup">Back to set-up</a></p>
 <p>Anyone can play these on the home page. Record only the machine. Do not record people talking nearby.</p>
 {% if not machines %}<p>First <a href="/ask">add a machine</a>.</p>{% endif %}
 {% for s in slots if machines %}<section><h2>{{ s.label }}</h2>

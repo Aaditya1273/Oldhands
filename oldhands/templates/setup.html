@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Set-up | Oldhands{% endblock %}
+{% block main %}
+<h1>Set-up</h1>
+<p>{% if next %}Do these in order. The yellow button is always your next step.{% else %}Everything is done. <a href="/ask">Ask about a sound</a>.{% endif %}</p>
+<ol class="list steps">{% for s in steps %}<li {% if s is sameas next %}aria-current="step"{% endif %}>
+  <h2>{{ loop.index }}. {{ s.title }}</h2>
+  <p>{% if s.done %}Done. {% endif %}{{ s.status }}</p>
+  {% if s is sameas next %}{% if s.post %}<form method="post" action="{{ s.url }}"><button type="submit" class="big">{{ s.action }}</button></form>
+  {% else %}<a class="button big" href="{{ s.url }}">{{ s.action }}</a>{% endif %}
+  {% elif s.done and not s.post %}<p><a href="{{ s.url }}">Open {{ s.title | lower }}</a></p>{% endif %}
+</li>{% endfor %}</ol>
+<h2>Connected services</h2>
+<ul class="list">{% for s in services %}<li><h3>{{ s.name }}</h3><p>It {{ s.job }}. {{ s.error or "Working." }} {{ s.used }} of {{ s.most }} calls used today.</p></li>{% endfor %}</ul>
+<form method="post" action="/sync"><button type="submit">Send waiting items now</button></form>
+<form method="post" action="/logout"><button type="submit">Sign out</button></form>
+{% endblock %}

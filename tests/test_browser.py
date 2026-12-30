@@ -1,5 +1,6 @@
 """Real-browser tests at phone and desktop size, with Chromium's fake microphone and a stand-in partner gateway."""
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -74,7 +75,8 @@ def page(page, server):
     page.goto(server + "/login")
     page.get_by_label("Passcode").fill(CODE)
     page.get_by_role("button", name="Sign in").click()
-    page.wait_for_url("**/ask")
+    page.wait_for_url(re.compile("/(ask|setup)$"))
+    page.goto(server + "/ask")
     yield page
     assert page.errors == []
 
@@ -123,7 +125,7 @@ def api(server, tmp_path):
 
 def test_record_survives_a_lost_connection_and_a_closed_tab(page, server):
     page.goto(server + "/gate")
-    expect(page.locator("#progress")).to_have_text("0 of 23 recorded.")
+    expect(page.locator("#progress")).to_contain_text("0 of 23 recorded.")
     page.route("**/api/gate/clips/**", lambda r: r.abort())
     page.get_by_role("button", name="Record 10 seconds").click()
     retry = page.get_by_role("button", name="Send again")
@@ -135,11 +137,17 @@ def test_record_survives_a_lost_connection_and_a_closed_tab(page, server):
 
     page.unroute("**/api/gate/clips/**")
     retry.click()
-    expect(page.locator("#progress")).to_have_text("1 of 23 recorded.", timeout=30_000)
+    expect(page.locator("#progress")).to_contain_text("1 of 23 recorded.", timeout=30_000)
     assert "echo cancellation off, noise suppression off, auto gain off" in page.inner_text("#mic")
     page.locator("#player").evaluate("a => a.readyState || new Promise(ok => a.onloadedmetadata = ok)")
     assert page.locator("#player").evaluate("a => a.duration") == pytest.approx(10, abs=0.01)
     check(page, "gate")
+
+
+def test_the_menu_leads_to_the_next_step(page, server):
+    page.get_by_role("navigation").get_by_role("link", name="Set-up").click()
+    page.locator("main a.big").click()
+    expect(page.get_by_role("heading", level=1)).to_have_text(re.compile("Sound check|What Oldhands|Public demo|accurate"))
 
 
 def test_unknown_sound_needs_a_name(page, server):
@@ -246,7 +254,7 @@ def test_a_judge_can_try_everything_without_login_or_microphone(server, api, bro
 @local
 def test_owner_pages(page, server, api):
     lesson = api.lesson("scrape", "Brake+rub", "problem", "Test+words")
-    for name, path in (("ask", "/ask"), ("teach", "/teach"), ("library", "/library"), ("demo-setup", "/demo-setup"),
+    for name, path in (("ask", "/ask"), ("teach", "/teach"), ("library", "/library"), ("setup", "/setup"), ("demo-setup", "/demo-setup"),
                        ("lesson", lesson), ("error", "/lessons/" + str(uuid.uuid4()))):
         page.goto(server + path)
         check(page, name)

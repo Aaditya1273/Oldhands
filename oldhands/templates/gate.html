@@ -1,15 +1,17 @@
 {% extends "base.html" %}{% import "_macros.html" as m %}
 {% block title %}Sound check | Oldhands{% endblock %}
 {% set names = {"normal": "Normal", "brake_rub": "Brake rub", "card_spokes": "Card in spokes", "unknown": "Unknown sound"} %}
+{% set how = {"normal": "Lift the wheel and spin it.", "brake_rub": "Spin the wheel with the brake touching it lightly.", "card_spokes": "Spin the wheel with a playing card touching the spokes."} %}
 {% set roles = {"library": ", library", "test": ", test", "unknown": "", "eval": ", round 2", "eval_unknown": ", round 2"} %}
 {% macro name(s) %}{{ names[s.state] }}{{ roles[s.role] }} {{ s.slot }}{% endmacro %}
 {% block main %}
 <h1>Sound check</h1>
-<p id="progress">{% if done == slots | length %}All {{ done }} clips recorded.{% else %}{{ done }} of {{ slots | length }} recorded.{% endif %}</p>
+<p id="progress">{% if done == slots | length %}All {{ done }} clips recorded.{% else %}{{ done }} of {{ slots | length }} recorded.{% endif %} <a href="/setup">Back to set-up</a></p>
 <h2>{{ name(now) }}</h2>
 <p>{% if now.state == "unknown" %}Make a different sound on the same bicycle, one you have not used yet.
-{% elif now.role == "library" %}Get the sound going, hold the phone about 30 cm away, then record. Move the phone a little between clips.
-{% else %}Stop the wheel, walk away, come back and start again. Use a different angle from the library clips.{% endif %}</p>
+{% else %}{{ how[now.state] }} {% if now.role == "library" %}Move the phone a little between clips.
+{% else %}First stop the wheel, walk away and come back. Use a different angle from before.{% endif %}{% endif %}</p>
+<p>Start the sound before you press the button: recording begins after 3 seconds. Hold the phone about 20 cm away, keep the sound going to the end, and do not talk.</p>
 {% if now.state == "unknown" %}<label for="note">What is this sound?</label><input id="note" maxlength="80" autocomplete="off" value="{{ now.clip.note if now.clip }}" placeholder="Example: bell, kickstand, loose mudguard">{% endif %}
 {{ m.recorder("/api/gate/clips/{id}?role=%s&state=%s&slot=%d" | format(now.role, now.state, now.slot), "Record again (replaces this)" if now.clip else "Record 10 seconds", note="#note" if now.state == "unknown" else "") }}
 {% if now.clip %}<audio controls preload="none" src="/clips/{{ now.clip.id }}/audio"></audio>{% endif %}
