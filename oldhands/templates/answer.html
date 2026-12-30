@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% import "_macros.html" as m %}
+{% block title %}Can you name this sound? | Oldhands{% endblock %}
+{% block main %}
+<div id="answer" hidden>
+  <h1><span id="hello"></span> do you know this sound?</h1>
+  <p>It comes from a <span id="machine"></span>. Listen, then say what it is and what to do.</p>
+  <audio id="sound" controls></audio>
+  {{ m.recorder("/api/answer/{id}", "Record your answer", voice=True, manual=True) }}
+  <div id="choices" hidden>
+    <h2>Check it, then choose</h2>
+    <audio id="mine" controls></audio>
+    <label class="check"><input type="checkbox" id="public"> You may also play my answer on the public Oldhands demo page</label>
+    <p>Is this sound normal, or a problem? Your choice sends the answer.</p>
+    <div class="choices"><button type="button" class="big" data-kind="normal">Normal</button><button type="button" class="big" data-kind="problem">Problem</button></div>
+    <p class="small">Your voice and your name are saved for the person who sent you this link. Ask them to delete it at any time.</p>
+  </div>
+</div>
+<div id="done" hidden><h1>Thank you. Your answer is saved.</h1><p>You can close this page. The link no longer works.</p></div>
+<div id="closed"><h1 id="closed-title">Opening the sound</h1><p id="closed-text" role="status">One moment.</p><button type="button" id="reopen" hidden>Try again</button></div>
+<script type="module" src="/static/answer.js"></script>
+{% endblock %}
