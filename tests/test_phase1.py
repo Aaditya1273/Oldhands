@@ -110,9 +110,9 @@ def test_no_plain_secrets_on_disk(owner):
 
 def results(known=6, fault_as_normal=0, rejected=5):
     out = []
-    truths = ["normal"] * 2 + ["brake_rub"] * 2 + ["card_spokes"] * 2
+    truths = ["normal"] * 2 + ["problem_a"] * 2 + ["problem_b"] * 2
     for i, t in enumerate(truths):
-        near = t if i < known else ("normal" if i >= 6 - fault_as_normal else "brake_rub")
+        near = t if i < known else ("normal" if i >= 6 - fault_as_normal else "problem_a")
         out.append(gate.Result(str(i), t, near, 0.9))
     return out + [gate.Result("u", "unknown", "normal", 0.6 if i < rejected else 0.9) for i in range(5)]
 

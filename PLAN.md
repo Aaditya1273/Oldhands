@@ -10,7 +10,7 @@ It is the apprentice's personal agent. It never generates a diagnosis.
 
 ## Decisions fixed before any data was recorded
 
-- Machine: one bicycle. States: `normal`, `brake_rub`, `card_spokes`.
+- Machine: one machine. States: `normal`, `problem_a`, `problem_b`. (Changed on Dec 30, before any clip was recorded: it said one bicycle with `brake_rub` and `card_spokes`. The numbers and the pass rule did not change.)
 - A query matches its **single nearest library clip** by cosine similarity. No centroids, no voting.
 - "Above the threshold" means strictly greater than.
 - The gate threshold sweep is 0.50 to 0.99 in steps of 0.01.
@@ -35,7 +35,7 @@ If time runs short, cut polish and extra demo samples. Never cut the core loop o
 ## Needed from the owner
 
 1. Fly.io login, and approval of the Sprite (cost below).
-2. Dec 29: 23 clips on a phone, about 20 minutes with the bicycle.
+2. Dec 29: 23 clips on a phone, about 20 minutes with the machine.
 3. Connectors for Deepgram, Pinecone and Box, created in the Fly dashboard (Phase 2).
 4. The mechanic: one real spoken answer per fault, with his consent to publish.
 5. Dec 30: new test clips, recorded fresh, for `/eval`.

@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-STATES = ("normal", "brake_rub", "card_spokes")
+STATES = ("normal", "problem_a", "problem_b")
 LIBRARY_PER_STATE, TESTS_PER_STATE, UNKNOWNS = 4, 2, 5
 THRESHOLDS = [t / 100 for t in range(50, 100)]
 SLOTS = (

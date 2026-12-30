@@ -1,0 +1,40 @@
+Simulation, not an accuracy result. Limit 0.90. Source sounds: ESC-50.
+
+noise                                learned   same noise again  closest other kind  closest same kind
+engine 1-18527-A-44.wav              yes                  0.970               0.654              0.838
+engine 1-22882-A-44.wav              yes                  0.908               0.621              0.861
+engine 1-50454-A-44.wav              yes                  0.917               0.746              0.757
+engine 1-50455-A-44.wav              yes                  0.915               0.666              0.770
+washing_machine 1-21896-A-35.wav     yes                  0.944               0.645              0.716
+washing_machine 1-23996-A-35.wav     yes                  0.960               0.756              0.803
+washing_machine 1-27165-A-35.wav     yes                  0.962               0.750              0.753
+washing_machine 1-27166-A-35.wav     yes                  0.947               0.807              0.796
+vacuum_cleaner 1-100210-A-36.wav     yes                  0.984               0.844              0.816
+vacuum_cleaner 1-19840-A-36.wav      yes                  0.963               0.830              0.851
+vacuum_cleaner 1-19872-A-36.wav      yes                  0.969               0.837              0.842
+vacuum_cleaner 1-46744-A-36.wav      yes                  0.952               0.753              0.818
+chainsaw 1-116765-A-41.wav           yes                  0.922               0.636              0.796
+chainsaw 1-19898-A-41.wav            yes                  0.933               0.620              0.699
+chainsaw 1-47250-A-41.wav            yes                  0.949               0.728              0.767
+chainsaw 1-64398-A-41.wav            yes                  0.954               0.739              0.728
+hand_saw 1-18810-A-49.wav            yes                  0.967               0.589              0.849
+hand_saw 1-23706-A-49.wav            yes                  0.980               0.619              0.905
+hand_saw 1-46353-A-49.wav            yes                  0.970               0.733              0.904
+hand_saw 1-7974-A-49.wav             yes                  0.986               0.575              0.799
+clock_tick 1-21934-A-38.wav          yes                  0.980               0.486              0.910
+clock_tick 1-21935-A-38.wav          yes                  0.963               0.510              0.899
+clock_tick 1-35687-A-38.wav          yes                  0.971               0.551              0.872
+clock_tick 1-42139-A-38.wav          yes                  0.955               0.517              0.866
+helicopter 1-172649-A-40.wav         yes                  0.962               0.578              0.570
+helicopter 1-181071-A-40.wav         yes                  0.950               0.572              0.658
+helicopter 2-188822-A-40.wav         yes                  0.868               0.728              0.539
+helicopter 2-37806-A-40.wav          yes                  0.945               0.617              0.592
+train 1-119125-A-45.wav              yes                  0.981               0.669              0.887
+train 1-54065-A-45.wav               refused              0.927               0.637              0.882
+train 1-62509-A-45.wav               yes                  0.953               0.610              0.934
+train 1-64473-A-45.wav               yes                  0.972               0.721              0.875
+
+Learned, then recognised: 30 of 32
+Refused while teaching: 1. Learned, then missed: 1
+Matched a different kind of machine: 0 of 896 pairs
+Matched another machine of the same kind: 4 of 96 pairs

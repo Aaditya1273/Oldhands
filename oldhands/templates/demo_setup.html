@@ -5,9 +5,10 @@
 <p><a href="/setup">Back to set-up</a></p>
 <p>Anyone can play these on the home page. Record only the machine. Do not record people talking nearby.</p>
 {% if not machines %}<p>First <a href="/ask">add a machine</a>.</p>{% endif %}
+{% if machines | length > 1 %}<nav aria-label="Machine to record" class="plain"><ul class="chips">{% for x in machines %}<li><a class="button" href="/demo-setup?machine={{ x.id }}" {% if x.id == chosen.id %}aria-current="true"{% endif %}>{{ x.name }}</a></li>{% endfor %}</ul></nav>{% endif %}
 {% for s in slots if machines %}<section><h2>{{ s.label }}</h2>
 {% if s.clip %}<audio controls preload="none" src="/clips/{{ s.clip.id }}/audio"></audio>
 <p>Oldhands says: {% if s.result.found == "none" %}no match{% else %}{{ s.lesson.title }}{% if s.result.found == "problem" and not s.lesson.voice_public %} (the voice is private, so visitors will not hear it){% endif %}{% endif %}, similarity {{ "%.3f" | format(s.result.score) }}.</p>
 <form method="post" action="/demo-setup/{{ s.slot }}/remove"><button type="submit">Remove from the demo</button></form>
-{% else %}{{ m.recorder("/api/clips/{id}?machine=%d&demo=%s" | format(machines[0].id, s.slot), "Record and publish") }}{% endif %}</section>{% endfor %}
+{% else %}{{ m.recorder("/api/clips/{id}?machine=%d&demo=%s" | format(chosen.id, s.slot), "Record and publish") }}{% endif %}</section>{% endfor %}
 {% endblock %}

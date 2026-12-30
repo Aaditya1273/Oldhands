@@ -102,6 +102,8 @@ def test_pages_start_with_the_machine_that_has_sounds(owner, tmp_path, machine):
     teach(owner, tmp_path, other, "hum", "Normal", "normal")
     assert "What is the Other doing?" in owner.get("/ask").text
     assert f"machine={other}&" in owner.get("/demo-setup").text.replace("&amp;", "&")
+    chosen = owner.get(f"/demo-setup?machine={machine}").text.replace("&amp;", "&")
+    assert f"machine={machine}&" in chosen and f"machine={other}&" not in chosen
 
 
 def test_score_equal_to_the_limit_is_not_a_match(owner, tmp_path, machine, monkeypatch):
@@ -433,7 +435,7 @@ def test_old_database_is_upgraded_without_losing_clips(tmp_path, monkeypatch):
 # --- evaluation
 
 def fill(tmp_path, slots, take):
-    names = {"normal": "hum", "brake_rub": "scrape", "card_spokes": "tick", "unknown": "whistle"}
+    names = {"normal": "hum", "problem_a": "scrape", "problem_b": "tick", "unknown": "whistle"}
     for role, state, i in slots:
         cid = str(uuid.uuid4())
         db.save_raw(f"{cid}.wav", recording(tmp_path, "wav", sound(names[state], take + i)))

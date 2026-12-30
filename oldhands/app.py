@@ -593,14 +593,15 @@ def leftover_done(item: int):
 
 
 @app.get("/demo-setup", dependencies=OWNER)
-def demo_setup(request: Request):
-    slots = []
+def demo_setup(request: Request, machine: int = 0):
+    slots, machines = [], _machines()
+    chosen = next((m for m in machines if m["id"] == machine), machines[0] if machines else None)
     for slot, label in DEMO_SLOTS.items():
         clip = library.sample(slot)
         result = library.demo_match(slot) if clip else None
         slots.append({"slot": slot, "label": label, "clip": clip, "result": result,
                       "lesson": library.get_lesson(result["lesson_id"]) if result and result["lesson_id"] else None})
-    return page(request, "demo_setup.html", slots=slots, machines=_machines(), here="setup")
+    return page(request, "demo_setup.html", slots=slots, machines=machines, chosen=chosen, here="setup")
 
 
 @app.post("/demo-setup/{slot}/remove", dependencies=OWNER)
