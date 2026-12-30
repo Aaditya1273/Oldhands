@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
         return home.getScheme().equals(u.getScheme()) && home.getAuthority().equals(u.getAuthority());
     }
 
-    private static String page(Intent i) { return BuildConfig.HOME + ("app.oldhands.ASK".equals(i.getAction()) ? "/ask" : "/"); }
+    private static String page(Intent i) { return BuildConfig.HOME + ("app.oldhands.ASK".equals(i.getAction()) ? "/ask" : "/?app"); }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
