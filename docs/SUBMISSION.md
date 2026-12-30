@@ -11,7 +11,7 @@ Nothing here has been posted or submitted. The owner does both.
 | Field | Answer |
 |---|---|
 | Agent name | Oldhands |
-| Connectors | Deepgram, Pinecone, Box. List only the ones that are connected and shown as "Working" on `/library` |
+| Connectors | Deepgram, Pinecone, Box. List only the ones that are connected and shown as "Working" on `/setup` |
 | Public demo URL | https://oldhands-caq7z.sprites.app |
 | Public GitHub repo | https://github.com/Aaditya1273/Oldhands |
 | Fly account email | Fill in only if it differs from the contact email |
@@ -46,7 +46,7 @@ Film real use only. Do not act out a result that the app did not give.
 ## Checklist
 
 - [ ] Sound check passed on 23 real recordings (`python -m oldhands.gate`)
-- [ ] Deepgram, Pinecone and Box show "Working" on `/library`
+- [ ] Deepgram, Pinecone and Box show "Working" on `/setup`
 - [ ] The teacher's real answers recorded, with permission to publish
 - [ ] Four demo samples published on `/demo-setup`
 - [ ] 18 new clips recorded on a later day; `/eval` shows the result; README results updated

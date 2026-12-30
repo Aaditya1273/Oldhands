@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import audio, auth, db, library, partners, worker
-from .gate import EVAL_SLOTS, SLOTS
+from .gate import EVAL_SLOTS, SLOTS, STATES
 from .library import Refused
 
 HERE = Path(__file__).parent
@@ -222,7 +222,7 @@ async def login(request: Request):
     if not await bg(auth.check_passcode, form.get("passcode", [""])[0]):
         await bg(auth.record_failure)
         return page(request, "login.html", 401, error="That passcode is not right.")
-    response = RedirectResponse("/ask", 303)
+    response = RedirectResponse("/setup" if await bg(lambda: _next(_steps())) else "/ask", 303)
     response.set_cookie(auth.COOKIE, await bg(auth.new_session), max_age=auth.SESSION_S,
                         httponly=True, secure=SECURE, samesite="strict")
     return response
@@ -338,8 +338,9 @@ async def put_answer(voice_id: uuid.UUID, kind: str, request: Request, public: b
 # --- the owner: ask
 
 def _machines():
+    """The machine with the most known sounds first: pages use it unless another is chosen."""
     return db.rows("SELECT m.*, (SELECT count(*) FROM lessons l WHERE l.machine_id = m.id AND l.status = 'live') AS sounds"
-                   " FROM machines m ORDER BY m.id")
+                   " FROM machines m ORDER BY sounds DESC, m.id")
 
 
 @app.get("/ask", dependencies=OWNER)
@@ -525,13 +526,45 @@ def library_page(request: Request):
     lessons = db.rows("SELECT l.*, m.name AS machine, (SELECT count(*) FROM clips c WHERE c.lesson_id = l.id AND c.status = 'ready') AS clips,"
                       " (SELECT count(*) FROM clips c WHERE c.lesson_id = l.id AND c.status = 'ready' AND c.pinecone_ok = 0) AS unsearched"
                       " FROM lessons l JOIN machines m ON m.id = l.machine_id ORDER BY m.id, l.created_at")
+    return page(request, "library.html", lessons=lessons, here="library",
+                leftovers=db.rows("SELECT * FROM leftovers WHERE service = 'box' ORDER BY id"))
+
+
+def _steps() -> list[dict]:
+    """What the owner still has to do, in order."""
+    have = {(c["role"], c["state"], c["slot"]) for c in db.current_clips()}
+    clips, later = len(have & set(SLOTS)), len(have & set(EVAL_SLOTS))
+    lessons = db.rows("SELECT id, status FROM lessons WHERE gate_state != '' ORDER BY rowid")
+    ready = sum(l["status"] == "live" for l in lessons)
+    unfinished = next((l["id"] for l in lessons if l["status"] != "live"), "")
+    samples = db.one("SELECT count(*) FROM demo_samples")[0]
+    frozen = library.limit()[1]
+    return [
+        {"title": "Record the sound check", "status": f"{clips} of {len(SLOTS)} recorded.", "done": clips == len(SLOTS),
+         "url": "/gate", "action": "Record the next clip" if clips else "Start recording"},
+        {"title": "Put the recordings in the library", "done": bool(lessons), "url": "/library/import-gate", "post": True,
+         "status": "" if lessons else "Do this only after the sound check has been scored and has passed.", "action": "Use these recordings"},
+        {"title": "Get the teacher's answers", "done": bool(lessons) and not unfinished,
+         "status": f"{ready} of {len(STATES)} sounds ready.", "url": f"/lessons/{unfinished}" if unfinished else "/library", "action": "Open the next sound"},
+        {"title": "Record the demo sounds", "status": f"{samples} of {len(DEMO_SLOTS)} published on the home page.",
+         "done": samples == len(DEMO_SLOTS), "url": "/demo-setup", "action": "Record demo sounds"},
+        {"title": "Measure the accuracy", "done": frozen and later == len(EVAL_SLOTS), "url": "/gate" if frozen else "/eval",
+         "status": f"{later} of {len(EVAL_SLOTS)} new clips recorded." if frozen else "Needs new clips, recorded on a later day, after the match limit is frozen.",
+         "action": "Record the new clips" if frozen else "See the accuracy page"},
+    ]
+
+
+def _next(steps: list[dict]) -> dict | None:
+    return next((s for s in steps if not s["done"]), None)
+
+
+@app.get("/setup", dependencies=OWNER)
+def setup_page(request: Request):
     used = {r["service"]: r["n"] for r in db.rows("SELECT * FROM usage WHERE day = date('now')")}
     services = [{"name": n.title(), "job": job, "error": db.get_meta(f"error:{n}"), "used": used.get(n, 0), "most": partners.DAILY_LIMIT[n]}
                 for n, job in (("deepgram", "writes down the answer"), ("pinecone", "finds the nearest sound"), ("box", "keeps a copy of every recording"))]
-    gate = {c["role"] for c in db.current_clips()}
-    return page(request, "library.html", lessons=lessons, services=services, here="library",
-                leftovers=db.rows("SELECT * FROM leftovers WHERE service = 'box' ORDER BY id"),
-                can_import="library" in gate and not any(l["gate_state"] for l in lessons))
+    steps = _steps()
+    return page(request, "setup.html", steps=steps, next=_next(steps), services=services, here="setup")
 
 
 @app.post("/library/import-gate", dependencies=OWNER)
@@ -543,7 +576,7 @@ def import_gate():
 @app.post("/sync", dependencies=OWNER)
 def sync():
     worker.kick()
-    return RedirectResponse("/library", 303)
+    return RedirectResponse("/setup", 303)
 
 
 @app.post("/leftovers/{item}/done", dependencies=OWNER)
@@ -560,7 +593,7 @@ def demo_setup(request: Request):
         result = library.demo_match(slot) if clip else None
         slots.append({"slot": slot, "label": label, "clip": clip, "result": result,
                       "lesson": library.get_lesson(result["lesson_id"]) if result and result["lesson_id"] else None})
-    return page(request, "demo_setup.html", slots=slots, machines=_machines(), here="library")
+    return page(request, "demo_setup.html", slots=slots, machines=_machines(), here="setup")
 
 
 @app.post("/demo-setup/{slot}/remove", dependencies=OWNER)
@@ -580,7 +613,7 @@ def gate_page(request: Request, clip: str = ""):
              for r, s, i in SLOTS + (EVAL_SLOTS if frozen else [])]
     chosen = next((s for s in slots if s["id"] == clip), None) or next((s for s in slots if not s["clip"]), slots[0])
     last = max(clips.values(), key=lambda c: c["created_at"], default=None)
-    return page(request, "gate.html", slots=slots, now=chosen, last=last, done=sum(bool(s["clip"]) for s in slots), here="library")
+    return page(request, "gate.html", slots=slots, now=chosen, last=last, done=sum(bool(s["clip"]) for s in slots), here="setup")
 
 
 @app.put("/api/gate/clips/{clip_id}", dependencies=OWNER)
