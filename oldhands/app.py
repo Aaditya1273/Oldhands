@@ -439,3 +439,80 @@ def delete_clip(clip_id: uuid.UUID):
     library.delete([clip])
     worker.kick()
     return RedirectResponse(f"/lessons/{lesson['id']}", 303)
+
+
+# --- the owner: teach
+
+@app.get("/teach", dependencies=OWNER)
+def teach_page(request: Request):
+    return page(request, "teach.html", machines=_machines(), here="teach",
+                titles=[r[0] for r in db.rows("SELECT DISTINCT title FROM lessons WHERE title != '' ORDER BY title")])
+
+
+@app.post("/teach", dependencies=OWNER)
+async def teach(request: Request):
+    form = await _form(request)
+    if not form.get("title") or form.get("kind") not in ("normal", "problem") or not form.get("machine", "").isdigit():
+        raise HTTPException(400, "Choose the machine, name the sound, and say if it is normal or a problem.")
+    lesson = await bg(library.new_lesson, int(form["machine"]), form["title"], form["kind"])
+    return RedirectResponse(f"/lessons/{lesson}", 303)
+
+
+@app.get("/lessons/{lesson_id}", dependencies=OWNER)
+def lesson_page(lesson_id: uuid.UUID, request: Request):
+    lesson = _found(library.get_lesson(str(lesson_id)), "lesson")
+    return page(request, "lesson.html", l=lesson, clips=library.lesson_clips(lesson["id"]), needed=library.CLIPS_NEEDED,
+                here="library", link_open=lesson["status"] == "collecting" and lesson["link_expires"] > time.time())
+
+
+@app.post("/api/lessons/{lesson_id}/link", dependencies=OWNER)
+async def lesson_link(lesson_id: uuid.UUID, request: Request):
+    expert = (await _form(request)).get("expert")
+    if not expert:
+        raise HTTPException(400, "Type the teacher's name first.")
+    _found(await bg(library.get_lesson, str(lesson_id)), "lesson")
+    # Shown once. Only its hash is stored.
+    return {"path": f"/answer#{await bg(library.make_link, str(lesson_id), expert)}"}
+
+
+@app.put("/api/lessons/{lesson_id}/voice/{voice_id}", dependencies=OWNER)
+async def lesson_voice(lesson_id: uuid.UUID, voice_id: uuid.UUID, request: Request):
+    _found(await bg(library.get_lesson, str(lesson_id)), "lesson")
+    body, ext = await _recording(request)
+    await bg(library.answer_here, str(lesson_id), str(voice_id), ext, body)
+    worker.kick()
+    return {"next": f"/lessons/{lesson_id}"}
+
+
+@app.post("/lessons/{lesson_id}/transcribe", dependencies=OWNER)
+def lesson_transcribe(lesson_id: uuid.UUID):
+    db.run("UPDATE lessons SET transcript_state = 'waiting', transcript_error = '' WHERE id = ? AND status = 'answered'"
+           " AND transcript_state = 'failed'", str(lesson_id))
+    worker.kick()
+    return RedirectResponse(f"/lessons/{lesson_id}", 303)
+
+
+@app.get("/api/lessons/{lesson_id}/state", dependencies=OWNER)
+def lesson_state(lesson_id: uuid.UUID):
+    lesson = _found(library.get_lesson(str(lesson_id)), "lesson")
+    return {"state": f"{lesson['status']} {lesson['transcript_state']}"}
+
+
+@app.post("/lessons/{lesson_id}/confirm", dependencies=OWNER)
+async def lesson_confirm(lesson_id: uuid.UUID, request: Request):
+    form = await _form(request)
+    lesson = _found(await bg(library.get_lesson, str(lesson_id)), "lesson")
+    await bg(library.confirm, lesson["id"], form.get("title", ""), form.get("kind", ""), form.get("expert", ""), form.get("transcript", ""))
+    # A teacher who answered by link gave or refused permission on that page. The owner cannot change it.
+    if not lesson["link_hash"]:
+        await bg(db.run, "UPDATE lessons SET voice_public = ? WHERE id = ?", int(form.get("public") == "yes"), lesson["id"])
+    worker.kick()
+    return RedirectResponse(f"/lessons/{lesson_id}", 303)
+
+
+@app.post("/lessons/{lesson_id}/delete", dependencies=OWNER)
+def lesson_delete(lesson_id: uuid.UUID):
+    _found(library.get_lesson(str(lesson_id)), "lesson")
+    library.delete_lesson(str(lesson_id))
+    worker.kick()
+    return RedirectResponse("/library", 303)
