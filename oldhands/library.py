@@ -309,3 +309,35 @@ def import_gate(machine_name="Bicycle") -> int:
                                 " VALUES (?, ?, ?, ?, ?, 'ready', ?, ?)",
                                 (c["id"], mid, lid, c["raw_file"], c["settings"], vectors[c["id"]], c["box_id"]))
     return mid
+
+
+# --- deleting
+
+def delete(clips: list, lesson=None) -> None:
+    """Remove from the Sprite now, from Pinecone as soon as it answers, and list what only a person can delete in Box."""
+    box = [(c["box_id"], c["raw_file"]) for c in clips]
+    files = [db.DATA / "raw" / c["raw_file"] for c in clips] + [db.wav_path(c["id"]) for c in clips]
+    if lesson and lesson["voice_id"]:
+        box.append((lesson["voice_box_id"], lesson["voice_raw"]))
+        files += [db.DATA / "raw" / lesson["voice_raw"], db.voice_path(lesson["voice_id"])]
+    with db.connect() as con:
+        for c in clips:
+            con.execute("DELETE FROM demo_samples WHERE clip_id = ?", (c["id"],))
+            con.execute("DELETE FROM clips WHERE id = ?", (c["id"],))
+            con.execute("DELETE FROM gate_clips WHERE id = ?", (c["id"],))
+            if c["pinecone_ok"]:
+                con.execute("INSERT INTO leftovers (service, ref, name) VALUES ('pinecone', ?, ?)", (c["id"], str(c["machine_id"])))
+        if lesson:
+            con.execute("DELETE FROM lessons WHERE id = ?", (lesson["id"],))
+        # Daily database copies in Box may hold the deleted transcript.
+        old = con.execute("SELECT value, key FROM meta WHERE key LIKE 'snapshot:%'").fetchall() if lesson else []
+        con.execute("DELETE FROM meta WHERE key LIKE 'snapshot:%' AND ?", (bool(lesson),))
+        for ref, name in [*box, *((o["value"], o["key"].split(":", 1)[1]) for o in old)]:
+            if ref:
+                con.execute("INSERT INTO leftovers (service, ref, name) VALUES ('box', ?, ?)", (ref, name))
+    for f in files:
+        f.unlink(missing_ok=True)
+
+
+def delete_lesson(lesson_id: str) -> None:
+    delete(db.rows("SELECT * FROM clips WHERE lesson_id = ?", lesson_id), get_lesson(lesson_id))
