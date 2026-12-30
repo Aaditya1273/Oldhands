@@ -77,3 +77,55 @@ def lesson_clips(lesson_id: str) -> list:
 def get_lesson(lesson_id: str):
     return db.one("SELECT l.*, m.name AS machine FROM lessons l JOIN machines m ON m.id = l.machine_id WHERE l.id = ?",
                   lesson_id)
+
+
+# --- matching
+
+def _confirmed(machine_id: int) -> list:
+    return db.rows("SELECT c.id, c.vector, c.pinecone_ok, c.lesson_id, l.kind, l.title FROM clips c"
+                   " JOIN lessons l ON l.id = c.lesson_id"
+                   " WHERE l.machine_id = ? AND l.status = 'live' AND c.status = 'ready' ORDER BY c.rowid", machine_id)
+
+
+def _nearest_here(known: list, v: np.ndarray, skip: str = ""):
+    known = [r for r in known if r["id"] != skip]
+    if not known:
+        return None, 0.0
+    scores = np.stack([_vec(r) for r in known]) @ v
+    i = int(scores.argmax())
+    return known[i], float(scores[i])
+
+
+def search(machine_id: int, v: np.ndarray):
+    """(nearest confirmed clip or None, score, who searched). Pinecone searches; the Sprite is the backup."""
+    known = _confirmed(machine_id)
+    if known and all(r["pinecone_ok"] for r in known):
+        try:
+            hit = partners.nearest(machine_id, [float(x) for x in v])
+            by_id = {r["id"]: r for r in known}
+            if hit and hit[0] in by_id:
+                return by_id[hit[0]], hit[1], "Pinecone"
+        except partners.PartnerError:
+            pass
+    row, score = _nearest_here(known, v)
+    return row, score, "this Sprite"
+
+
+def match(machine_id: int, v: np.ndarray) -> dict:
+    """The only place that decides what the user is told. No label leaves here below the limit."""
+    start = time.perf_counter()
+    row, score, engine = search(machine_id, v)
+    lim, measured = limit()
+    hit = row is not None and score > lim
+    return {"found": row["kind"] if hit else "none", "lesson_id": row["lesson_id"] if hit else "",
+            "score": round(score, 4), "limit": lim, "measured": measured, "engine": engine,
+            "ms": round(1000 * (time.perf_counter() - start), 1)}
+
+
+def ask(cid: str) -> dict:
+    clip = get_clip(cid)
+    if not clip["result"]:
+        result = match(clip["machine_id"], _vec(clip))
+        db.run("UPDATE clips SET result = ? WHERE id = ?", json.dumps(result), cid)
+        return result
+    return json.loads(clip["result"])
