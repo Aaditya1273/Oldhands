@@ -106,3 +106,45 @@ def transcribe(audio: bytes) -> str:
     if not text:
         raise PartnerError("Deepgram heard no words. Type what was said instead.")
     return text
+
+
+# --- Pinecone: nearest confirmed recording
+
+def _namespace(machine_id: int) -> str:
+    return f"machine-{machine_id}"
+
+
+def ensure_index() -> None:
+    status, out = call("pinecone", "GET", f"/indexes/{INDEX}", ok=(404,))
+    if status == 404:
+        call("pinecone", "POST", "/indexes", {
+            "name": INDEX, "dimension": 512, "metric": "cosine",
+            "spec": {"serverless": {"cloud": "aws", "region": "us-east-1"}}}, ok=(409,))
+        raise PartnerError("Pinecone is preparing the index. Try again in a minute.")
+    if not json.loads(out).get("status", {}).get("ready", True):
+        raise PartnerError("Pinecone is preparing the index. Try again in a minute.")
+
+
+def upsert(machine_id: int, vectors: list[dict]) -> None:
+    """Returns only once Pinecone can read the vectors back, because writes appear with a delay."""
+    ns = _namespace(machine_id)
+    call("pinecone", "POST", f"/indexes/{INDEX}/vectors/upsert", {"vectors": vectors, "namespace": ns})
+    ids = "&".join("ids=" + quote(v["id"]) for v in vectors)
+    for _ in range(8):
+        _, out = call("pinecone", "GET", f"/indexes/{INDEX}/vectors/fetch?{ids}&namespace={ns}")
+        if len(json.loads(out).get("vectors", {})) == len(vectors):
+            return
+        time.sleep(1)
+    raise PartnerError("Pinecone has not finished saving yet.")
+
+
+def nearest(machine_id: int, vector: list[float]) -> tuple[str, float] | None:
+    # One short try: someone is waiting, and the Sprite can search by itself.
+    _, out = call("pinecone", "POST", f"/indexes/{INDEX}/query",
+                  {"vector": vector, "topK": 1, "namespace": _namespace(machine_id)}, timeout=4, pauses=())
+    matches = json.loads(out).get("matches") or []
+    return (matches[0]["id"], float(matches[0].get("score", 0))) if matches else None
+
+
+def remove_vectors(machine_id: int, ids: list[str]) -> None:
+    call("pinecone", "POST", f"/indexes/{INDEX}/vectors/delete", {"ids": ids, "namespace": _namespace(machine_id)}, ok=(404,))
